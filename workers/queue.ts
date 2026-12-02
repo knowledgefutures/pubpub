@@ -11,6 +11,7 @@ import { failPushLogForWorkerTask } from 'server/underlayPushLog/queries';
 import { expect } from 'utils/assert';
 import { createCachePurgeDebouncer } from 'utils/caching/createCachePurgeDebouncer';
 import { getAppCommit, isProd } from 'utils/environment';
+import { sentryDsn } from 'utils/sentryDsn';
 import { TaskPriority, taskQueueName } from 'utils/workers';
 
 const maxWorkerTimeSeconds = 120;
@@ -27,7 +28,7 @@ const customTimeouts = {
 
 if (env.NODE_ENV === 'production') {
 	Sentry.init({
-		dsn: 'https://abe1c84bbb3045bd982f9fea7407efaa@sentry.io/1505439',
+		dsn: sentryDsn(),
 		environment: isProd() ? 'prod' : 'dev',
 		release: getAppCommit(),
 		tracesSampleRate: 1,

@@ -60,6 +60,7 @@ All environment variables used by PubPub, with types, defaults, and descriptions
 | `SLACK_WEBHOOK_URL` | string | No | — | Slack incoming webhook URL for notifications |
 | `SENTRY_AUTH_TOKEN` | string | No | — | Sentry auth token (build-time only) |
 | `SENTRY_ORG` | string | No | — | Sentry organization slug |
+| `KF_WHISTLE_URL` | string | No | — | Whistle, from the KF console (kf/whistle@1): server errors go there instead of Sentry |
 | `BLOCKLIST_IP_ADDRESSES` | string | No | — | Comma-separated list of IP addresses to block |
 | `LARGE_COMMUNITY_SLUGS` | string | No | — | Comma-separated list of large community slugs for optimized queries |
 | `NEW_ACCOUNT_LINK_COMMENT_WINDOW_MINUTES` | number | No | — | Minutes after account creation during which link-comments are flagged |

@@ -2,6 +2,8 @@ import http from 'node:http';
 import * as Sentry from '@sentry/node';
 import { type Browser, chromium } from 'playwright-core';
 
+import { sentryDsn } from 'utils/sentryDsn';
+
 import { type OutlineNode, type PageBoxes, type PdfMeta, postProcessPdf } from './postprocess';
 import { uploadPdfToS3 } from './s3';
 
@@ -10,7 +12,7 @@ import { uploadPdfToS3 } from './s3';
 // ---------------------------------------------------------------------------
 if (process.env.NODE_ENV === 'production') {
 	Sentry.init({
-		dsn: 'https://abe1c84bbb3045bd982f9fea7407efaa@sentry.io/1505439',
+		dsn: sentryDsn(),
 		environment: process.env.PUBPUB_PRODUCTION === 'true' ? 'prod' : 'dev',
 		release: process.env.HEROKU_SLUG_COMMIT,
 		tracesSampleRate: 0.1,

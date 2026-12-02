@@ -5,12 +5,16 @@
 	"name": "PubPub",
 	"account": "kf",
 
-	// Deployed by .github/workflows/deploy.yml; secrets come from the console.
+	// Deployed by .github/workflows/deploy.yml; secrets come from the console,
+	// and with them KF_WHISTLE_URL, where server errors go (utils/sentryDsn.ts).
+	"defaults": {
+		"services": { "kf/whistle@1": {} }
+	},
 	"environments": {
 		"production": {
 			"ref": "tags/v*",
 			"secrets": ["infra/.env.enc"],
-			"elsewhere": { "workflow": ".github/workflows/deploy.yml" }
+			"elsewhere": { "workflow": ".github/workflows/deploy.yml", "hosts": ["www.pubpub.org"] }
 		},
 		// DuqDuq
 		"dev": {

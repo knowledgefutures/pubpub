@@ -148,6 +148,12 @@ export const envSchema = z.object({
 	// ── Observability ───────────────────────────────────────────────────
 	SENTRY_AUTH_TOKEN: z.string().describe('Sentry auth token (build-time only)'),
 	SENTRY_ORG: z.string().describe('Sentry organization slug'),
+	KF_WHISTLE_URL: z
+		.string()
+		.optional()
+		.describe(
+			'Whistle, from the KF console (kf/whistle@1): server errors go there instead of Sentry',
+		),
 
 	// ── Analytics ───────────────────────────────────────────────────────
 	CLOUDFLARE_ANALYTICS_API_TOKEN: z

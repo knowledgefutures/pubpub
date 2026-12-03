@@ -1,7 +1,7 @@
 {
 	"$schema": "https://console.knowledgefutures.org/schemas/kf.project.v2.json",
 	"version": 2,
-	"slug": "kf-pubpub",
+	"slug": "pubpub",
 	"name": "PubPub",
 	"account": "kf",
 

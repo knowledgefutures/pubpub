@@ -139,7 +139,7 @@ jobs:
       id-token: write
     env:
       ENVIRONMENT: ${{ needs.build.outputs.environment }}
-      KF: npx --yes --ignore-scripts @knowledgefutures/kf@0.7.0
+      KF: npx --yes --ignore-scripts @knowledgefutures/kf@0.10.15
       KF_CONSOLE_URL: ${{ vars.KF_CONSOLE_URL || 'https://console.knowledgefutures.org' }}
 
     steps:

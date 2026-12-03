@@ -8,6 +8,8 @@ import noSlash from 'no-slash';
 import passport from 'passport';
 import path from 'path';
 
+import { sentryDsn } from 'utils/sentryDsn';
+
 import { env } from './env';
 import { resolveAppCommit } from './utils/appCommit';
 
@@ -91,7 +93,7 @@ if (isProd() || isDuqDuq()) {
 
 if (env.NODE_ENV === 'production') {
 	Sentry.init({
-		dsn: 'https://abe1c84bbb3045bd982f9fea7407efaa@sentry.io/1505439',
+		dsn: sentryDsn(),
 		environment: isProd() ? 'prod' : 'dev',
 		release: getAppCommit(),
 		tracesSampleRate: 0.05,

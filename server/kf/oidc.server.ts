@@ -183,15 +183,10 @@ function decryptWithKey<T>(token: string, key: Buffer): T | null {
 export function decryptPayloadWithKeyInfo<T = any>(
 	token: string,
 ): { data: T; needsReencrypt: boolean } | null {
-	const key = sessionKey();
-	if (key) {
-		const data = decryptWithKey<T>(token, key);
-		if (data !== null) return { data, needsReencrypt: false };
-	}
-	// TODO(session-key-fallback): remove with legacyDerivedKey().
-	const data = decryptWithKey<T>(token, legacyDerivedKey());
+	// With the dedicated key set, values under the derived key are rejected.
+	const data = decryptWithKey<T>(token, sessionKey() ?? legacyDerivedKey());
 	if (data === null) return null;
-	return { data, needsReencrypt: key !== null };
+	return { data, needsReencrypt: false };
 }
 
 /** Decrypt a base64url token → parsed object, or null on failure. */

@@ -90,13 +90,6 @@ async function doCheck(req: Request, res: Response): Promise<boolean> {
 		teardown(req, res);
 		return false;
 	}
-	// Written under the key derived from the client secret: move it to
-	// SESSION_ENCRYPTION_KEY. Both paths below save the session.
-	// TODO(session-key-fallback): remove with the fallback in oidc.server.ts.
-	if (decrypted.needsReencrypt) {
-		session.kfRefreshToken = encryptPayload({ t: refreshToken });
-	}
-
 	try {
 		const { active, sid } = await introspectRefreshToken(refreshToken);
 		// `active` goes false on revoke/expire; `sid` is nulled when the backing

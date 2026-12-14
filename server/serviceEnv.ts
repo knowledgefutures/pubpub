@@ -138,7 +138,7 @@ export const serviceEnv = {
 export type ListedService = keyof typeof serviceEnv;
 
 export const isListedService = (service: string): service is ListedService =>
-	Object.hasOwn(serviceEnv, service);
+	Object.keys(serviceEnv).includes(service);
 
 /** infra/service-env.txt: one `<service> <name>` line for each value, and `not-app <name>` for each the app is not given. */
 export const serviceEnvFile = () =>

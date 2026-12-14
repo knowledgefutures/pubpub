@@ -24,10 +24,17 @@ type Rule = (element: Element, position: number, last: number) => string;
 
 const MAX_DEPTH = 256;
 
-const PREDEFINED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-const entities = new Proxy(PREDEFINED, {
-	get: (known, name: string) => (Object.hasOwn(known, name) ? known[name] : ''),
-});
+const PREDEFINED = new Map([
+	['amp', '&'],
+	['lt', '<'],
+	['gt', '>'],
+	['quot', '"'],
+	['apos', "'"],
+]);
+const entities = new Proxy<Record<string, string>>(
+	{},
+	{ get: (_, name: string) => PREDEFINED.get(name) ?? '' },
+);
 
 const decode = (file: Buffer): string => {
 	if (file[0] === 0xff && file[1] === 0xfe) {

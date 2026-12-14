@@ -65,6 +65,9 @@ services:
         networks: [appnet]
         deploy:
             replicas: 2
+            resources:
+                limits:
+                    memory: 2G
             update_config:
                 order: start-first
                 parallelism: 1

@@ -2,6 +2,7 @@ import type { User } from 'types';
 
 import { Router } from 'express';
 
+import { getEmailHost } from 'server/utils/email/baseUrl';
 import { wrap } from 'server/wrap';
 import { sleep } from 'utils/promises';
 
@@ -14,7 +15,7 @@ router.post(
 	wrap(async (req, res) => {
 		const user = req.user || {};
 		try {
-			await createPasswordReset(req.body, user as User, req.hostname);
+			await createPasswordReset(req.body, user as User, await getEmailHost(req.hostname));
 			return res.status(200).json('success');
 		} catch (err: any) {
 			// do not leak user information
@@ -32,9 +33,8 @@ router.post(
 router.put(
 	'/api/password-reset',
 	wrap(async (req, res) => {
-		const user = req.user || {};
 		try {
-			await updatePasswordReset(req.body, user as User);
+			await updatePasswordReset(req.body);
 			return res.status(200).json('success');
 		} catch (err: any) {
 			console.error('Error in putPasswordReset: ', err);

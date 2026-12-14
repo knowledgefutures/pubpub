@@ -19,6 +19,7 @@ import { createCollectionPub } from 'server/collectionPub/queries';
 import { setCustomScriptForCommunity } from 'server/customScript/queries';
 import { updateFacetsForScope } from 'server/facets/update';
 import { Collection, Community, Member, Page, Pub } from 'server/models';
+import { sanitizeLayoutBlocks } from 'server/page/sanitizePageHtml';
 import { findAcceptableSlug } from 'server/utils/slugs';
 import { normalizeMetadataToKind } from 'utils/collections/metadata';
 import { generateHash } from 'utils/hashes';
@@ -160,7 +161,7 @@ async function applyPages(
 			if (existingHome) {
 				const updateData: Record<string, any> = {};
 				if (pageDef.title) updateData.title = pageDef.title;
-				if (pageDef.layout) updateData.layout = pageDef.layout;
+				if (pageDef.layout) updateData.layout = sanitizeLayoutBlocks(pageDef.layout);
 				if (pageDef.description !== undefined) updateData.description = pageDef.description;
 				if (pageDef.isNarrowWidth !== undefined)
 					updateData.isNarrowWidth = pageDef.isNarrowWidth;
@@ -179,7 +180,7 @@ async function applyPages(
 				: await findAcceptableSlug(slugifyString(pageDef.slug), communityId),
 			communityId,
 			isPublic: pageDef.isPublic ?? true,
-			layout: pageDef.layout ?? [],
+			layout: sanitizeLayoutBlocks(pageDef.layout ?? []),
 			description: pageDef.description ?? null,
 			isNarrowWidth: pageDef.isNarrowWidth ?? false,
 			viewHash: generateHash(8),
@@ -216,7 +217,9 @@ async function applyCollections(
 				isPublic: colDef.isPublic ?? false,
 				isRestricted: colDef.isRestricted ?? true,
 				communityId,
-				layout: colDef.layout ?? generateDefaultCollectionLayout(),
+				layout: colDef.layout?.blocks
+					? { ...colDef.layout, blocks: sanitizeLayoutBlocks(colDef.layout.blocks) }
+					: (colDef.layout ?? generateDefaultCollectionLayout()),
 				metadata,
 				viewHash: generateHash(8),
 				editHash: generateHash(8),

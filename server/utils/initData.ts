@@ -13,6 +13,7 @@ import { getAppCommit, isDuqDuq, isProd, isQubQub, shouldForceBasePubPub } from 
 
 import { PubPubError } from './errors';
 import { getCommunity, getScope, sanitizeCommunity } from './queryHelpers';
+import { stripAccessHashes } from './queryHelpers/stripAccessHashes';
 import { ARCHIVE_COMMUNITY_ID } from './systemEntities';
 
 const getNotificationData = async (
@@ -220,12 +221,12 @@ export const getInitialData = async (
 
 	const result = {
 		communityData: {
-			...cleanedCommunityData,
+			...stripAccessHashes(cleanedCommunityData),
 			isArchiveCommunity: cleanedCommunityData.id === ARCHIVE_COMMUNITY_ID,
 		},
 		loginData,
 		locationData,
-		scopeData,
+		scopeData: { ...scopeData, elements: stripAccessHashes(scopeData.elements) },
 		featureFlags,
 		initialNotificationsData,
 		dismissedUserDismissables,

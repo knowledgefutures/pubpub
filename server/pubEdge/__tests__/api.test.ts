@@ -91,6 +91,11 @@ it('lets a manager create a PubEdge to another Pub', async () => {
 	expect(resultingEdge.targetPubId).toEqual(targetPub.id);
 	expect(resultingEdge.pubIsParent).toEqual(true);
 	expect(resultingEdge.approvedByTarget).toEqual(false);
+	expect(resultingEdge.targetPub.editHash).toBeNull();
+	const { body: fetchedEdge } = await agent.get(`/api/pubEdges/${resultingEdge.id}`).expect(200);
+	expect(fetchedEdge.targetPub.id).toEqual(targetPub.id);
+	expect(fetchedEdge.targetPub.editHash).toBeNull();
+	expect(fetchedEdge.targetPub.viewHash).toBeNull();
 });
 
 it('lets a manager create a PubEdge to an external publication', async () => {
@@ -163,6 +168,24 @@ it('Lets a Pub manager update the rank (ordering) of its edges', async () => {
 			approvedByTarget: true,
 		})
 		.expect(403);
+	await existingEdge?.destroy();
+});
+
+it('does not let a Pub manager move an edge onto another Pub', async () => {
+	const { sourcePubManager, sourcePub, anotherPub, targetPub } = models;
+	const existingEdge = await createPubEdge({
+		pubId: sourcePub.id,
+		targetPubId: anotherPub.id,
+		relationType: 'comment',
+		pubIsParent: true,
+	});
+	const agent = await login(sourcePubManager);
+	await agent
+		.put('/api/pubEdges')
+		.send({ pubEdgeId: existingEdge?.id, pubId: targetPub.id })
+		.expect(403);
+	const edgeNow = await PubEdge.findOne({ where: { id: existingEdge?.id } });
+	expect(edgeNow?.pubId).toEqual(sourcePub.id);
 	await existingEdge?.destroy();
 });
 

@@ -2,6 +2,7 @@ import cheerio from 'cheerio';
 import { Op } from 'sequelize';
 
 import { Community, Pub } from 'server/models';
+import { fetchPublicUrl } from 'server/utils/publicFetch';
 import { getOptionsForIncludedPub } from 'server/utils/queryHelpers/pubEdgeOptions';
 import { pubEdgeQueries, runQueries } from 'server/utils/scrape';
 import { expect } from 'utils/assert';
@@ -100,7 +101,7 @@ export const createPubEdgeProposalFromArbitraryUrl = async (url: string) => {
 	let response: Response;
 
 	try {
-		response = await fetch(url);
+		response = await fetchPublicUrl(url);
 	} catch (e) {
 		console.error('error fetching url', e);
 		return null;

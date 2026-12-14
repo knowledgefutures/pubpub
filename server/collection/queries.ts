@@ -10,6 +10,7 @@ import {
 	includeUserModel,
 	WorkerTask,
 } from 'server/models';
+import { sanitizeLayoutBlocks } from 'server/page/sanitizePageHtml';
 import { PubPubError } from 'server/utils/errors';
 import { findAcceptableSlug, slugIsAvailable } from 'server/utils/slugs';
 import { expect } from 'utils/assert';
@@ -112,6 +113,13 @@ export const updateCollection = async (
 			filteredValues[key] = inputValues[key];
 		}
 	});
+
+	if (filteredValues.layout?.blocks) {
+		filteredValues.layout = {
+			...filteredValues.layout,
+			blocks: sanitizeLayoutBlocks(filteredValues.layout.blocks),
+		};
+	}
 
 	if (filteredValues.slug) {
 		filteredValues.slug = slugifyString(filteredValues.slug);

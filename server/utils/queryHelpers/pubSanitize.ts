@@ -5,6 +5,7 @@ import ensureUserForAttribution from 'utils/ensureUserForAttribution';
 import sanitizeDiscussions from './discussionsSanitize';
 import sanitizeReviews from './reviewsSanitize';
 import { sanitizePubEdges } from './sanitizePubEdge';
+import { stripAccessHashes } from './stripAccessHashes';
 
 const sanitizeHashes = (pubData, activePermissions) => {
 	const { editHash, viewHash, commentHash, reviewHash } = pubData;
@@ -107,7 +108,7 @@ export default (
 		edges,
 		reviews,
 		exports: getFilteredExports(pubData, isRelease),
-		collectionPubs: filteredCollectionPubs,
+		collectionPubs: stripAccessHashes(filteredCollectionPubs),
 		isRelease,
 		releases: sortedReleases,
 		releaseNumber,

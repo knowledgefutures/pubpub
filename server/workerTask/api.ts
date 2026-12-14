@@ -9,12 +9,14 @@ import { getWorkerTask } from './queries';
 const s = initServer();
 
 export const workerTaskServer = s.router(contract.workerTask, {
-	get: async ({ query }) => {
+	get: async ({ query, req }) => {
 		const workerTaskData = await getWorkerTask(query);
-		if (workerTaskData === null) {
+		// Pub exports are started by logged-out readers too
+		if (workerTaskData === null || (!req.user?.id && workerTaskData.type !== 'export')) {
 			return { status: 404, body: { error: 'WorkerTask not found' } };
 		}
-		return { status: 201, body: workerTaskData };
+		const { id, isProcessing, error, output } = workerTaskData;
+		return { status: 201, body: { id, isProcessing, error, output } };
 	},
 	createImport: importRouteImplementation,
 	createExport: exportRouteImplementation,

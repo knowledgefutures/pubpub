@@ -106,6 +106,30 @@ describe('/api/pages', () => {
 		expect(createdPage).toBeTruthy();
 	});
 
+	it('sanitizes html blocks when creating a page', async () => {
+		const { community, communityManager } = models;
+		const agent = await login(communityManager);
+		const { body: page } = await agent
+			.post('/api/pages')
+			.send({
+				communityId: community.id,
+				title: 'Html page',
+				slug: 'html-page',
+				layout: [
+					{
+						type: 'html',
+						id: 'abc',
+						content: { html: '<p>ok</p><script>alert(1)</script>' },
+					},
+				],
+			})
+			.expect(201);
+		const createdPage = await Page.findOne({ where: { id: page.id } });
+		expect(createdPage?.layout).toEqual([
+			{ type: 'html', id: 'abc', content: { html: '<p>ok</p>' } },
+		]);
+	});
+
 	it('allows a Community manager to update the layout of a page', async () => {
 		const { community, communityManager, page } = models;
 

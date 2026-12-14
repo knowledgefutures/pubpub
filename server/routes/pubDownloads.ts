@@ -13,6 +13,32 @@ import { getBestDownloadUrl } from 'utils/pub/downloads';
 
 export const router = Router();
 
+const parseUrl = (url: string) => {
+	try {
+		return new URL(url);
+	} catch {
+		return null;
+	}
+};
+
+// Only files on our own asset host are served from this origin; anything else is a redirect.
+export const isProxiableDownloadUrl = (url: string) => {
+	const parsed = parseUrl(url);
+	return (
+		!!parsed &&
+		parsed.protocol === 'https:' &&
+		parsed.hostname === 'assets.pubpub.org' &&
+		parsed.port === '' &&
+		parsed.username === '' &&
+		parsed.password === ''
+	);
+};
+
+const isRedirectableDownloadUrl = (url: string) => {
+	const parsed = parseUrl(url);
+	return !!parsed && (parsed.protocol === 'https:' || parsed.protocol === 'http:');
+};
+
 router.get(
 	['/pub/:pubSlug/download', '/pub/:pubSlug/download/:format'],
 	wrap(async (req, res, next) => {
@@ -30,12 +56,14 @@ router.get(
 				throw new ForbiddenError();
 			}
 
-			if (bestPubDownloadUrl) {
-				res.attachment(bestPubDownloadUrl);
-				const downloadResponse = await fetch(bestPubDownloadUrl);
+			if (bestPubDownloadUrl && isProxiableDownloadUrl(bestPubDownloadUrl)) {
+				const downloadResponse = await fetch(bestPubDownloadUrl, { redirect: 'manual' });
 				if (downloadResponse.ok && downloadResponse.body) {
+					res.attachment(bestPubDownloadUrl);
 					return promisify(pipeline)(Readable.fromWeb(downloadResponse.body as any), res);
 				}
+			} else if (bestPubDownloadUrl && isRedirectableDownloadUrl(bestPubDownloadUrl)) {
+				return res.redirect(bestPubDownloadUrl);
 			}
 
 			// If there's no download URL then we'll want to regenerate the Pub's exports to produce

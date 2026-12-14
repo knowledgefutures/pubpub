@@ -32,61 +32,6 @@ function getConfig() {
 
 export { getConfig as getCloudflareConfig };
 
-/**
- * Run a minimal introspection query to verify the API token + zone tag work.
- * Returns { ok: true } or { ok: false, error: string }.
- */
-export async function testCloudflareConnection(): Promise<{
-	ok: boolean;
-	error?: string;
-	zoneTag?: string;
-	tokenPrefix?: string;
-}> {
-	const config = getConfig();
-	if (!config) {
-		return {
-			ok: false,
-			error: 'Missing env vars. Set CLOUDFLARE_ANALYTICS_API_TOKEN and CLOUDFLARE_ZONE_TAG.',
-		};
-	}
-	const { apiToken, zoneTag } = config;
-	try {
-		const yesterday = new Date();
-		yesterday.setDate(yesterday.getDate() - 1);
-		const dateStr = yesterday.toISOString().slice(0, 10);
-		const result = await cfGraphQL(
-			`query Test($zoneTag: string, $date: Date!) {
-				viewer {
-					zones(filter: { zoneTag: $zoneTag }) {
-						httpRequests1dGroups(limit: 1, filter: { date_gt: $date }) {
-							dimensions { date }
-						}
-					}
-				}
-			}`,
-			{ zoneTag, date: dateStr },
-			apiToken,
-		);
-		const zones = result?.data?.viewer?.zones;
-		if (!zones || zones.length === 0) {
-			return {
-				ok: false,
-				error: `No zone found for zoneTag "${zoneTag}". Check CLOUDFLARE_ZONE_TAG.`,
-				zoneTag,
-				tokenPrefix: apiToken.slice(0, 6) + '…',
-			};
-		}
-		return { ok: true, zoneTag, tokenPrefix: apiToken.slice(0, 6) + '…' };
-	} catch (err: any) {
-		return {
-			ok: false,
-			error: err.message ?? String(err),
-			zoneTag,
-			tokenPrefix: apiToken.slice(0, 6) + '…',
-		};
-	}
-}
-
 async function cfGraphQL(query: string, variables: Record<string, unknown>, apiToken: string) {
 	const res = await fetch(CF_GRAPHQL_ENDPOINT, {
 		method: 'POST',

@@ -38,6 +38,12 @@ import {
 import { provisionLocalUser } from './provisionLocalUser';
 import { setKfSessionTokens } from './sessionCheck';
 import {
+	createSessionSetToken,
+	isKnownHost,
+	isPlatformSubdomain,
+	redeemSessionSetToken,
+} from './sessionTransfer';
+import {
 	handleSessionRevoked,
 	handleUserBanned,
 	handleUserSessionsRevoked,
@@ -54,19 +60,11 @@ import {
  * for community resolution, so we reverse that here.
  */
 function getCommunityHost(req: any): string {
-	const host: string = req.headers.communityhostname || req.hostname;
+	const host = String(req.headers.communityhostname || req.hostname).toLowerCase();
 	if (isDuqDuq() && host.includes('pubpub.org')) {
 		return host.replace('pubpub.org', 'duqduq.org');
 	}
 	return host;
-}
-
-/**
- * Returns true if the host is a platform subdomain (*.pubpub.org or *.duqduq.org)
- * where the shared session cookie works across subdomains.
- */
-function isPlatformSubdomain(host: string): boolean {
-	return host.endsWith('.pubpub.org') || host.endsWith('.duqduq.org');
 }
 
 // ── Router ───────────────────────────────────────────────────────────
@@ -76,7 +74,8 @@ export const router = Router();
 // ─── OIDC login ──────────────────────────────────────────────────────
 
 router.get('/auth/login', async (req: any, res: any) => {
-	const communityHost = getCommunityHost(req);
+	const requestHost = getCommunityHost(req);
+	const communityHost = (await isKnownHost(requestHost)) ? requestHost : undefined;
 	const rawReturn = req.query.return_to || '/';
 	const returnTo =
 		typeof rawReturn === 'string' && rawReturn.startsWith('/') && !rawReturn.startsWith('//')
@@ -119,7 +118,8 @@ router.get('/auth/callback', async (req: any, res: any) => {
 			return res.status(400).send('Invalid or expired authentication state.');
 		}
 
-		const { v: codeVerifier, h: host, r: rawReturn } = stateData;
+		const { v: codeVerifier, h: stateHost, r: rawReturn } = stateData;
+		const host = (await isKnownHost(stateHost)) ? stateHost : undefined;
 		const returnTo =
 			typeof rawReturn === 'string' &&
 			rawReturn.startsWith('/') &&
@@ -147,7 +147,7 @@ router.get('/auth/callback', async (req: any, res: any) => {
 		// For custom domains, we can't set a session here (different domain).
 		// Create a one-time encrypted token and redirect to session-set on the origin.
 		if (host && !isPlatformSubdomain(host)) {
-			const sessionToken = encryptPayload({
+			const sessionToken = createSessionSetToken(host, {
 				u: user.id,
 				r: returnTo,
 				s: kfSessionId,
@@ -155,7 +155,6 @@ router.get('/auth/callback', async (req: any, res: any) => {
 				// store it on the session it creates (server-side revalidation
 				// needs it there, not here on the platform domain).
 				rt: tokens.refresh_token,
-				exp: Date.now() + 60_000, // 60 seconds
 			});
 			const sessionSetUrl = `${protocol}://${host}/auth/session-set?token=${encodeURIComponent(sessionToken)}`;
 			return res.redirect(sessionSetUrl);
@@ -198,20 +197,17 @@ router.get('/auth/session-set', async (req: any, res: any) => {
 			return res.status(400).send('Missing session token.');
 		}
 
-		const data = decryptPayload<{
-			u: string;
-			r: string;
-			s?: string | null;
-			rt?: string | null;
-			exp: number;
-		}>(token);
-		if (!data || !data.u) {
-			return res.status(400).send('Invalid session token.');
+		const redeemed = await redeemSessionSetToken(token, getCommunityHost(req));
+		if (!redeemed.ok) {
+			return res
+				.status(400)
+				.send(
+					redeemed.reason === 'invalid'
+						? 'Invalid session token.'
+						: 'Session token expired. Please log in again.',
+				);
 		}
-
-		if (Date.now() > data.exp) {
-			return res.status(400).send('Session token expired. Please log in again.');
-		}
+		const { data } = redeemed;
 
 		const user = await User.findOne({ where: { id: data.u } });
 		if (!user) {

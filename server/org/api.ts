@@ -8,6 +8,7 @@ import { OrgFeaturedPub } from 'server/orgFeaturedPub/model';
 import { addPubToOrg, getOrgFeaturedPubs, removePubFromOrg } from 'server/orgFeaturedPub/queries';
 import { BadRequestError, ForbiddenError, NotFoundError } from 'server/utils/errors';
 import { getInitialData } from 'server/utils/initData';
+import { fetchPublicUrl } from 'server/utils/publicFetch';
 import { memberPermissions } from 'types';
 
 import { fetchBrandAssets } from './brandHelper';
@@ -180,40 +181,23 @@ router.get('/api/orgs/brand-helper/proxy-image', async (req, res, next) => {
 		if (!url || typeof url !== 'string') {
 			return res.status(400).json({ error: 'url query parameter is required' });
 		}
-		// Validate the URL is http(s)
-		let parsed: URL;
-		try {
-			parsed = new URL(url);
-		} catch {
-			return res.status(400).json({ error: 'Invalid URL' });
-		}
-		if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-			return res.status(400).json({ error: 'Only http/https URLs are allowed' });
-		}
-		// Block private/internal IPs to prevent SSRF
-		const hostname = parsed.hostname;
-		if (
-			hostname === 'localhost' ||
-			hostname === '127.0.0.1' ||
-			hostname === '::1' ||
-			hostname === '0.0.0.0' ||
-			hostname.startsWith('10.') ||
-			hostname.startsWith('192.168.') ||
-			hostname.startsWith('169.254.') ||
-			hostname.endsWith('.internal') ||
-			/^172\.(1[6-9]|2\d|3[01])\./.test(hostname)
-		) {
-			return res.status(400).json({ error: 'Internal addresses are not allowed' });
-		}
+		let upstream: Response;
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), 10000);
-		const upstream = await fetch(url, {
-			headers: {
-				'User-Agent': 'Mozilla/5.0 (compatible; PubPub/7.0; +https://pubpub.org)',
-			},
-			redirect: 'follow',
-			signal: controller.signal,
-		});
+		try {
+			upstream = await fetchPublicUrl(url, {
+				headers: {
+					'User-Agent': 'Mozilla/5.0 (compatible; PubPub/7.0; +https://pubpub.org)',
+				},
+				signal: controller.signal,
+			});
+		} catch (err) {
+			clearTimeout(timer);
+			if (err instanceof BadRequestError) {
+				return res.status(400).json({ error: 'URL not allowed' });
+			}
+			throw err;
+		}
 		clearTimeout(timer);
 		if (!upstream.ok) {
 			return res.status(502).json({ error: `Upstream returned ${upstream.status}` });

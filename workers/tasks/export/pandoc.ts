@@ -34,7 +34,9 @@ const getTemplatePath = (pandocTarget: string) => {
 	return path.join(__dirname, 'templates', `default.${targetExtension}`);
 };
 
-const createPandocArgs = (
+const httpsMediaOnlyFilterPath = path.join(__dirname, 'filters', 'httpsMediaOnly.lua');
+
+export const createPandocArgs = (
 	pandocTarget: PandocTarget,
 	pandocFlags: PandocFlag[],
 	tmpFilePath: string,
@@ -53,6 +55,7 @@ const createPandocArgs = (
 		metadataFilePath && [`--metadata-file=${metadataFilePath}`],
 		bibliographyFilePath && [`--bibliography=${bibliographyFilePath}`],
 		['--citeproc'],
+		[`--lua-filter=${httpsMediaOnlyFilterPath}`],
 	]
 		.filter((x): x is string[] => !!x)
 		.reduce((acc, next) => [...acc, ...next], []);
@@ -181,9 +184,11 @@ const reactPubDoc = (options: ExportWithPandocOptions) => {
 };
 
 const callPandoc = (pandocJson: object, args: string[]) => {
-	const proc = spawnSync('pandoc', args, {
+	const proc = spawnSync('pandoc', ['+RTS', '-M2g', '-RTS', ...args], {
 		input: JSON.stringify(pandocJson),
 		maxBuffer: 1024 * 1024 * 25,
+		timeout: 5 * 60 * 1000,
+		killSignal: 'SIGKILL',
 	});
 	return { error: proc.stderr.toString(), success: proc.status === 0 };
 };

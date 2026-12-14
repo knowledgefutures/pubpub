@@ -75,7 +75,7 @@ const models = modelize`
 			}
 		}
 	}
-	Community {
+	Community otherCommunity {
 		Member {
 			permissions: "admin"
 			User anotherAdmin { }
@@ -95,6 +95,10 @@ it('gets a list of pubs in a collection', async () => {
 		.query({ collectionId: hasPubs.id, communityId: community.id })
 		.expect(200);
 	expect(pubs.map((pub) => pub.id)).toEqual([pub1.id, pub2.id]);
+	expect(pubs.map((pub) => [pub.viewHash, pub.editHash])).toEqual([
+		[null, null],
+		[null, null],
+	]);
 });
 
 it('lists unreleased Pubs for users with relevant membership', async () => {
@@ -151,6 +155,25 @@ it('does not let administrators of other communities create a collectionPub', as
 		.post('/api/collectionPubs')
 		.send({ pubId: pub.id, collectionId: issue.id, communityId: community.id })
 		.expect(403);
+});
+
+it('does not let administrators of other communities use their own communityId on foreign collections', async () => {
+	const { otherCommunity, anotherAdmin, issue, pub, someCollectionPub } = models;
+	const agent = await login(anotherAdmin);
+	await agent
+		.post('/api/collectionPubs')
+		.send({ pubId: pub.id, collectionId: issue.id, communityId: otherCommunity.id })
+		.expect(403);
+	await agent
+		.put('/api/collectionPubs')
+		.send({ id: someCollectionPub.id, communityId: otherCommunity.id, rank: 'z' })
+		.expect(403);
+	await agent
+		.delete('/api/collectionPubs')
+		.send({ id: someCollectionPub.id, communityId: otherCommunity.id })
+		.expect(403);
+	const stillThere = await CollectionPub.findOne({ where: { id: someCollectionPub.id } });
+	expect(stillThere?.rank).toEqual('b');
 });
 
 it('does not let (mere) Pub-level admins add their Pubs to collections', async () => {

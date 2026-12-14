@@ -4,6 +4,8 @@ import { Collection, CollectionPub, ScopeSummary } from 'server/models';
 import { getManyPubs } from 'server/pub/queryMany';
 import { expect } from 'utils/assert';
 
+import { stripAccessHashes } from './stripAccessHashes';
+
 type Options = {
 	loadPubs?: number;
 };
@@ -15,7 +17,7 @@ const getCollection = async (collectionId: string) => {
 			include: [{ model: ScopeSummary, as: 'scopeSummary' }],
 		}),
 	);
-	return collection.toJSON();
+	return stripAccessHashes(collection.toJSON());
 };
 
 const getCollectionPubs = async (collectionId: string) => {

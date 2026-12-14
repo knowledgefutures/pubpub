@@ -1,17 +1,19 @@
 import { Op } from 'sequelize';
 
 import { Community, SpamTag, User } from 'server/models';
+import { escapeLikePattern } from 'server/utils/escapeLikePattern';
 
 export const getSearchUsers = async (searchString: string, limit = 5) => {
-	if (searchString.length === 0) {
+	if (typeof searchString !== 'string' || searchString.length === 0) {
 		return [];
 	}
+	const pattern = escapeLikePattern(searchString);
 	return User.findAll({
 		where: {
 			[Op.or]: [
-				{ fullName: { [Op.iLike]: `%${searchString}%` } },
-				{ slug: { [Op.iLike]: `%${searchString}%` } },
-				{ email: { [Op.iLike]: searchString } },
+				{ fullName: { [Op.iLike]: `%${pattern}%` } },
+				{ slug: { [Op.iLike]: `%${pattern}%` } },
+				{ email: { [Op.iLike]: pattern } },
 			],
 		},
 		attributes: ['id', 'slug', 'fullName', 'initials', 'avatar'],
@@ -20,15 +22,16 @@ export const getSearchUsers = async (searchString: string, limit = 5) => {
 };
 
 export const getSearchCommunities = async (searchString: string, limit = 8) => {
-	if (searchString.length === 0) {
+	if (typeof searchString !== 'string' || searchString.length === 0) {
 		return [];
 	}
+	const pattern = escapeLikePattern(searchString);
 	const results = await Community.findAll({
 		where: {
 			[Op.or]: [
-				{ title: { [Op.iLike]: `%${searchString}%` } },
-				{ subdomain: { [Op.iLike]: `%${searchString}%` } },
-				{ domain: { [Op.iLike]: `%${searchString}%` } },
+				{ title: { [Op.iLike]: `%${pattern}%` } },
+				{ subdomain: { [Op.iLike]: `%${pattern}%` } },
+				{ domain: { [Op.iLike]: `%${pattern}%` } },
 			],
 		},
 		attributes: [
@@ -65,11 +68,14 @@ export const batchSearchUsers = async (names: string[], limit = 5) => {
 
 	const users = await User.findAll({
 		where: {
-			[Op.or]: nonEmpty.flatMap((name) => [
-				{ fullName: { [Op.iLike]: `%${name}%` } },
-				{ slug: { [Op.iLike]: `%${name}%` } },
-				{ email: { [Op.iLike]: name } },
-			]),
+			[Op.or]: nonEmpty.flatMap((name) => {
+				const pattern = escapeLikePattern(name);
+				return [
+					{ fullName: { [Op.iLike]: `%${pattern}%` } },
+					{ slug: { [Op.iLike]: `%${pattern}%` } },
+					{ email: { [Op.iLike]: pattern } },
+				];
+			}),
 		},
 		attributes: ['id', 'slug', 'fullName', 'initials', 'avatar'],
 	});

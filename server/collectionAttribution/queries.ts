@@ -3,6 +3,7 @@ import type { CollectionAttributionCreationParams, UpdateParams } from 'types';
 import type { Permissions } from './permissions';
 
 import { CollectionAttribution, includeUserModel } from 'server/models';
+import { NotFoundError } from 'server/utils/errors';
 import { expect } from 'utils/assert';
 import ensureUserForAttribution from 'utils/ensureUserForAttribution';
 
@@ -34,8 +35,11 @@ export const createCollectionAttribution = async (
 	return ensureUserForAttribution(populatedCollectionAttributionJson);
 };
 
-export const updateCollectionAttribution = (
-	inputValues: UpdateParams<CollectionAttribution> & { collectionAttributionId: string },
+export const updateCollectionAttribution = async (
+	inputValues: UpdateParams<CollectionAttribution> & {
+		collectionAttributionId: string;
+		collectionId: string;
+	},
 	updatePermissions: Permissions['update'],
 ) => {
 	// Filter to only allow certain fields to be updated
@@ -46,15 +50,22 @@ export const updateCollectionAttribution = (
 		}
 	});
 
-	return CollectionAttribution.update(filteredValues, {
-		where: { id: inputValues.collectionAttributionId },
-	}).then(() => {
-		return filteredValues;
-	});
+	const where = {
+		id: inputValues.collectionAttributionId,
+		collectionId: inputValues.collectionId,
+	};
+	if (!(await CollectionAttribution.findOne({ where, attributes: ['id'] }))) {
+		throw new NotFoundError();
+	}
+	await CollectionAttribution.update(filteredValues, { where });
+	return filteredValues;
 };
 
-export const destroyCollectionAttribution = (inputValues: { collectionAttributionId: string }) => {
+export const destroyCollectionAttribution = (inputValues: {
+	collectionAttributionId: string;
+	collectionId: string;
+}) => {
 	return CollectionAttribution.destroy({
-		where: { id: inputValues.collectionAttributionId },
+		where: { id: inputValues.collectionAttributionId, collectionId: inputValues.collectionId },
 	});
 };

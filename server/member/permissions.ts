@@ -51,6 +51,17 @@ export const getPermissions = async ({
 		loginId: actorId,
 	});
 
+	const { activeIds, activeTargetType } = scopeData.elements;
+	const isRequestedScope =
+		activeTargetType === 'pub'
+			? activeIds.pubId === pubId
+			: activeTargetType === 'collection'
+				? activeIds.collectionId === collectionId
+				: activeIds.communityId === communityId;
+	if (!isRequestedScope) {
+		throw new NotFoundError();
+	}
+
 	const canAdminScope = scopeData.activePermissions.canAdmin;
 	const canManageScope = scopeData.activePermissions.canManage;
 	const prevMemberPermission = await getMemberPermission(scopeData, memberId);

@@ -1,6 +1,8 @@
 import { initServer } from '@ts-rest/express';
 
+import { PubEdge } from 'server/models';
 import { ForbiddenError, NotFoundError } from 'server/utils/errors';
+import { stripAccessHashes } from 'server/utils/queryHelpers/stripAccessHashes';
 import { contract } from 'utils/api/contract';
 
 import {
@@ -19,7 +21,7 @@ export const pubEdgeServer = s.router(contract.pubEdge, {
 		const edge = await getPubEdgeById(edgeId);
 
 		if (edge) {
-			return { status: 200, body: edge };
+			return { status: 200, body: stripAccessHashes(edge) };
 		}
 
 		throw new NotFoundError();
@@ -45,7 +47,7 @@ export const pubEdgeServer = s.router(contract.pubEdge, {
 				actorId: userId,
 			});
 
-			return { status: 201, body: edge };
+			return { status: 201, body: stripAccessHashes(edge) };
 		}
 		throw new ForbiddenError();
 	},
@@ -60,21 +62,29 @@ export const pubEdgeServer = s.router(contract.pubEdge, {
 			targetPubId,
 			externalPublication,
 		} = body;
-		const canUpdateEdge = await canUpdateOrDestroyPubEdge({
-			pubEdgeId,
-			userId: req.user.id,
-		});
+		const userId = req.user.id;
+		const canUpdateEdge = await canUpdateOrDestroyPubEdge({ pubEdgeId, userId, pubId });
 		if (canUpdateEdge) {
+			const existing = await PubEdge.findOne({
+				where: { id: pubEdgeId },
+				attributes: ['targetPubId'],
+			});
+			const isRetargeted = !!targetPubId && targetPubId !== existing?.targetPubId;
 			const edge = await updatePubEdge({
 				pubEdgeId,
 				rank,
-				pubId,
 				pubIsParent,
 				relationType,
 				targetPubId,
 				externalPublication,
+				...(isRetargeted && {
+					approvedByTarget: await canApprovePubEdgeWithTargetPubId({
+						targetPubId,
+						userId,
+					}),
+				}),
 			});
-			return { status: 200, body: edge };
+			return { status: 200, body: stripAccessHashes(edge) };
 		}
 		throw new ForbiddenError();
 	},
@@ -90,7 +100,7 @@ export const pubEdgeServer = s.router(contract.pubEdge, {
 				pubEdgeId,
 				approvedByTarget,
 			});
-			return { status: 200, body: edge };
+			return { status: 200, body: stripAccessHashes(edge) };
 		}
 		throw new ForbiddenError();
 	},

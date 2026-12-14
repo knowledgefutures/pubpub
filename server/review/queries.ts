@@ -135,12 +135,13 @@ export const updateReview = async (inputValues, updatePermissions, userData) => 
 		}
 	});
 
+	const where = { id: inputValues.reviewId, pubId: inputValues.pubId };
 	const previousReview = ReviewNew.findOne({
-		where: { id: inputValues.reviewId },
+		where,
 		attributes: ['id', 'status'],
 	});
 	return ReviewNew.update(filteredValues, {
-		where: { id: inputValues.reviewId },
+		where,
 		returning: true,
 	})
 		.then(async (updatedReview) => {
@@ -166,6 +167,6 @@ export const updateReview = async (inputValues, updatePermissions, userData) => 
 
 export const destroyReview = (inputValues) => {
 	return ReviewNew.destroy({
-		where: { id: inputValues.reviewId },
+		where: { id: inputValues.reviewId, pubId: inputValues.pubId },
 	});
 };

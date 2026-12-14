@@ -51,7 +51,6 @@ jobs:
                   sudo apt-get update
                   sudo apt-get install -y --no-install-recommends \
                       postgresql-client \
-                      xsltproc \
                       poppler-utils \
                       imagemagick \
                       libxml2-utils
@@ -93,7 +92,7 @@ jobs:
                   java -version 2>&1 | head -1
 
                   echo "Checking required binaries..."
-                  for bin in pandoc xsltproc pdftoppm convert xmllint; do
+                  for bin in pandoc pdftoppm convert xmllint; do
                       if command -v "$bin" &> /dev/null; then
                           echo "  $bin: $(which $bin)"
                       else

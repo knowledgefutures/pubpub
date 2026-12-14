@@ -95,6 +95,10 @@ it('gets a list of pubs in a collection', async () => {
 		.query({ collectionId: hasPubs.id, communityId: community.id })
 		.expect(200);
 	expect(pubs.map((pub) => pub.id)).toEqual([pub1.id, pub2.id]);
+	expect(pubs.map((pub) => [pub.viewHash, pub.editHash])).toEqual([
+		[null, null],
+		[null, null],
+	]);
 });
 
 it('lists unreleased Pubs for users with relevant membership', async () => {

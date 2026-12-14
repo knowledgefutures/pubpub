@@ -1,5 +1,7 @@
 import { expect } from 'utils/assert';
 
+import { stripAccessHashes } from './stripAccessHashes';
+
 const isCommunityMember = (memberData, pub) =>
 	memberData.some((member) => member.communityId === pub.communityId);
 
@@ -38,7 +40,7 @@ const canViewPubEdge = (initialData, pubEdge) => {
 
 const stripValuesFromPub = (pub) => {
 	if (pub) {
-		return { ...pub, collectionPubs: undefined };
+		return { ...stripAccessHashes(pub), collectionPubs: undefined };
 	}
 	return pub;
 };

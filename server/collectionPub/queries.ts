@@ -14,6 +14,7 @@ import {
 } from 'server/models';
 import { getInheritedCommunityMember } from 'server/orgMember/queries';
 import { getCollectionPubsInCollection } from 'server/utils/collectionQueries';
+import { stripAccessHashes } from 'server/utils/queryHelpers/stripAccessHashes';
 import { expect } from 'utils/assert';
 import { findRank } from 'utils/rank';
 
@@ -76,7 +77,7 @@ export const getPubsInCollection = async ({
 	const isCollectionMember = members.some((member) => member.collectionId === collectionId);
 
 	return collectionPubs
-		.map((cp) => cp.pub?.toJSON())
+		.map((cp) => cp.pub && stripAccessHashes(cp.pub.toJSON()))
 		.filter(
 			(pub): pub is types.Pub =>
 				!!pub &&

@@ -383,7 +383,8 @@
 			"validate-with-xmllint"
 		],
 		"patchedDependencies": {
-			"reakit": "patches/reakit.patch"
+			"reakit": "patches/reakit.patch",
+			"@pubpub/prosemirror-pandoc@1.1.5": "patches/@pubpub__prosemirror-pandoc@1.1.5.patch"
 		}
 	}
 }

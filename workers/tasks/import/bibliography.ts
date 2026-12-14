@@ -2,6 +2,7 @@ import { spawnSync } from 'child_process';
 import Cite from 'citation-js';
 import fs from 'fs';
 
+import { converterEnv } from '../../utils/converterEnv';
 import { getTmpFileForExtension } from '../export/util';
 import { jatsToBibtex } from './jatsBibliography';
 import { extensionFor } from './util';
@@ -28,6 +29,7 @@ const extractCitationsUsingPandoc = (bibliographyTmpPath, docx = false) => {
 		pandocOptions.push('-f', 'docx+citations');
 	}
 	const proc = spawnSync('pandoc', ['+RTS', '-M1g', '-RTS', ...pandocOptions], {
+		env: converterEnv(),
 		timeout: 60 * 1000,
 		killSignal: 'SIGKILL',
 	});

@@ -166,6 +166,24 @@ it('Lets a Pub manager update the rank (ordering) of its edges', async () => {
 	await existingEdge?.destroy();
 });
 
+it('does not let a Pub manager move an edge onto another Pub', async () => {
+	const { sourcePubManager, sourcePub, anotherPub, targetPub } = models;
+	const existingEdge = await createPubEdge({
+		pubId: sourcePub.id,
+		targetPubId: anotherPub.id,
+		relationType: 'comment',
+		pubIsParent: true,
+	});
+	const agent = await login(sourcePubManager);
+	await agent
+		.put('/api/pubEdges')
+		.send({ pubEdgeId: existingEdge?.id, pubId: targetPub.id })
+		.expect(403);
+	const edgeNow = await PubEdge.findOne({ where: { id: existingEdge?.id } });
+	expect(edgeNow?.pubId).toEqual(sourcePub.id);
+	await existingEdge?.destroy();
+});
+
 it('lets the manager of a targetPub update approvedByTarget on an edge (but nothing else)', async () => {
 	const { anotherPub, anotherPubManager, sourcePub } = models;
 	const existingEdge = await createPubEdge({

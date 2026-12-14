@@ -4,6 +4,8 @@ import { Classes } from '@blueprintjs/core';
 import Color from 'color';
 import PropTypes from 'prop-types';
 
+import { escapeStyleContent } from 'utils/escapeStyle';
+
 const {
 	BUTTON,
 	INTENT_PRIMARY,
@@ -83,7 +85,7 @@ const AccentStyle = function (props) {
 			</style>
 			<style
 				dangerouslySetInnerHTML={{
-					__html: `
+					__html: escapeStyleContent(`
 			.accent-background { background-color: ${baseColor}; }
 			.accent-color { color: ${baseText}; }
 			.accent-background.header-component, .accent-background.nav-bar-component, .accent-background.footer-component, .accent-background.nav-item-background, .accent-background.image-wrapper{ background-color: ${
@@ -132,7 +134,7 @@ const AccentStyle = function (props) {
 					? simpleBottomBorder
 					: ''
 			}
-		`,
+		`),
 				}}
 			/>
 		</>

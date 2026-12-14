@@ -103,7 +103,7 @@ const models = modelize`
 		}
     }
     Community otherCommunity {
-        Member {
+        Member otherCommunityAdminMember {
             permissions: "admin"
             User otherCommunityAdmin {}
         }
@@ -561,6 +561,51 @@ describe('/api/members', () => {
 				}),
 			)
 			.expect(403);
+	});
+
+	it('prevents Community admins from adding members to a Collection in another Community', async () => {
+		const { admin, otherCommunityCollection, friendOfThePubAdmin } = models;
+		const agent = await login(admin);
+		await agent
+			.post('/api/members')
+			.send(
+				createMemberRequest({
+					permissions: 'admin',
+					collection: otherCommunityCollection,
+					user: friendOfThePubAdmin,
+				}),
+			)
+			.expect(404);
+		const created = await Member.findOne({
+			where: { userId: friendOfThePubAdmin.id, collectionId: otherCommunityCollection.id },
+		});
+		expect(created).toBeNull();
+	});
+
+	it('prevents Community admins from editing or removing members of another Community', async () => {
+		const { admin, otherCommunityCollection, otherCommunityAdminMember } = models;
+		const agent = await login(admin);
+		await agent
+			.put('/api/members')
+			.send(
+				createMemberRequest({
+					permissions: 'view',
+					collection: otherCommunityCollection,
+					member: otherCommunityAdminMember,
+				}),
+			)
+			.expect(404);
+		await agent
+			.delete('/api/members')
+			.send(
+				createMemberRequest({
+					collection: otherCommunityCollection,
+					member: otherCommunityAdminMember,
+				}),
+			)
+			.expect(404);
+		const memberNow = await Member.findOne({ where: { id: otherCommunityAdminMember.id } });
+		expect(memberNow?.permissions).toEqual('admin');
 	});
 
 	it('allows a Pub admin to remove members with lower permissions in the same scope', async () => {

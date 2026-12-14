@@ -1,7 +1,17 @@
-import { IntegrationDataOAuth1 } from 'server/models';
+import { IntegrationDataOAuth1, ZoteroIntegration } from 'server/models';
+import { NotFoundError } from 'server/utils/errors';
 
-export const destroyIntegrationDataOAuth1 = (id: string, actorId: string) =>
-	IntegrationDataOAuth1.destroy({
+/** Destroys the OAuth data, provided it belongs to one of the actor's integrations */
+export const destroyIntegrationDataOAuth1 = async (id: string, actorId: string) => {
+	const owned = await ZoteroIntegration.findOne({
+		where: { integrationDataOAuth1Id: id, userId: actorId },
+		attributes: ['id'],
+	});
+	if (!owned) {
+		throw new NotFoundError();
+	}
+	return IntegrationDataOAuth1.destroy({
 		where: { id },
 		actorId,
 	});
+};

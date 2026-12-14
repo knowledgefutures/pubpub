@@ -11,7 +11,7 @@ import { generateHash } from 'utils/hashes';
 import { generateDefaultPageLayout } from 'utils/pages';
 import { slugifyString } from 'utils/strings';
 
-import { sanitizePageHtml } from './sanitizePageHtml';
+import { sanitizeLayoutBlocks } from './sanitizePageHtml';
 
 export const createPage = async (
 	inputValues: {
@@ -47,7 +47,9 @@ export const createPage = async (
 			description: inputValues.description,
 			avatar: inputValues.avatar || null,
 			isPublic: inputValues.isPublic ?? false,
-			layout: inputValues.layout ?? generateDefaultPageLayout(),
+			layout: inputValues.layout
+				? sanitizeLayoutBlocks(inputValues.layout)
+				: generateDefaultPageLayout(),
 			layoutAllowsDuplicatePubs: inputValues.layoutAllowsDuplicatePubs ?? false,
 			isNarrowWidth: inputValues.isNarrowWidth,
 			viewHash: generateHash(8),
@@ -114,16 +116,7 @@ export const updatePage = async (
 		}
 	}
 	if (filteredValues.layout) {
-		filteredValues.layout = filteredValues.layout.map((block) => {
-			if (block.type !== 'html') {
-				return block;
-			}
-			const cleanedBlock = { ...block };
-			cleanedBlock.content.html = block.content.html
-				? sanitizePageHtml(block.content.html)
-				: block.content.html;
-			return cleanedBlock;
-		});
+		filteredValues.layout = sanitizeLayoutBlocks(filteredValues.layout);
 	}
 
 	return Page.update(filteredValues, {

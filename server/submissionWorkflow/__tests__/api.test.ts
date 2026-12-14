@@ -30,7 +30,7 @@ const models = modelize`
 			permissions: "admin"
 			User anotherAdmin {}
 		}
-			
+		Collection anotherCollection {}
 	}
 	User guest {}
 	User anotherGuest {}
@@ -159,6 +159,22 @@ it('forbids a non-Community manager or attacker from updating a workflow', async
 			enabled,
 		})
 		.expect(403);
+});
+
+it('does not delete a workflow from a different collection', async () => {
+	const { anotherAdmin, anotherCollection, destroyThisSubmissionWorkflow } = models;
+	const agent = await login(anotherAdmin);
+	await agent
+		.delete('/api/submissionWorkflows')
+		.send({
+			id: destroyThisSubmissionWorkflow.id,
+			collectionId: anotherCollection.id,
+		})
+		.expect(200);
+	const workflowNow = await SubmissionWorkflow.findOne({
+		where: { id: destroyThisSubmissionWorkflow.id },
+	});
+	expect(workflowNow).toBeTruthy();
 });
 
 it('allows a Community manager to delete a workflow', async () => {

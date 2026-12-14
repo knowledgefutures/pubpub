@@ -1,6 +1,5 @@
-import { CollectionPub } from 'server/models';
+import { CollectionPub, Pub } from 'server/models';
 import { getScope } from 'server/utils/queryHelpers';
-import { expect } from 'utils/assert';
 
 const canManagePub = async ({
 	userId,
@@ -38,12 +37,21 @@ export const canCreateCollectionPub = async ({
 		loginId: userId,
 	});
 
-	const isRestricted = activeCollection?.isRestricted;
+	if (!activeCollection) {
+		return false;
+	}
+	const pubInCommunity = await Pub.findOne({
+		where: { id: pubId, communityId },
+		attributes: ['id'],
+	});
+	if (!pubInCommunity) {
+		return false;
+	}
 
 	if (canManage) {
 		return true;
 	}
-	if (!isRestricted) {
+	if (!activeCollection.isRestricted) {
 		return canManagePub({ userId, communityId, pubId });
 	}
 	return false;
@@ -77,12 +85,15 @@ export const getUpdatableFieldsForCollectionPub = async ({
 		collectionId,
 		loginId: userId,
 	});
+	if (!activeCollection) {
+		return null;
+	}
 	if (activePermissions.canManage) {
 		return ['rank', 'pubRank', 'contextHint'];
 	}
 	const canUpdatePubRank = await canManagePub({
 		userId,
-		communityId: expect(activeCollection?.communityId),
+		communityId: activeCollection.communityId,
 		pubId,
 	});
 	if (canUpdatePubRank) {
@@ -119,8 +130,11 @@ export const canDestroyCollectionPub = async ({
 		collectionId,
 		loginId: userId,
 	});
+	if (!activeCollection) {
+		return false;
+	}
 
-	const isRestricted = activeCollection?.isRestricted;
+	const isRestricted = activeCollection.isRestricted;
 
 	if (canManage) {
 		return true;

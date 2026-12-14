@@ -67,9 +67,15 @@ export const updateSubmissionWorkflow = async (update: UpdateFields) => {
 	);
 };
 
-export const destroySubmissionWorkFlow = ({ id }: { id: string }) => {
+export const destroySubmissionWorkFlow = ({
+	id,
+	collectionId,
+}: {
+	id: string;
+	collectionId: string;
+}) => {
 	return SubmissionWorkflow.destroy({
-		where: { id },
+		where: { id, collectionId },
 	});
 };
 

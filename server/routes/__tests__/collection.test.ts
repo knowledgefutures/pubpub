@@ -44,7 +44,14 @@ describe('/collection', () => {
 		const agent = await login();
 		const host = getHost(community);
 
-		await agent.get(`/${collection.slug}`).set('Host', host).send().expect(200);
+		const { text } = await agent
+			.get(`/${collection.slug}`)
+			.set('Host', host)
+			.send()
+			.expect(200);
+		expect(collection.editHash).toBeTruthy();
+		expect(text).not.toContain(collection.editHash);
+		expect(text).not.toContain(collection.viewHash);
 	});
 
 	it('only resolves a private Collection for Collection Members, or Community Members with manage permissions', async () => {

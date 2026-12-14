@@ -2,6 +2,7 @@ import { initServer } from '@ts-rest/express';
 
 import { PubEdge } from 'server/models';
 import { ForbiddenError, NotFoundError } from 'server/utils/errors';
+import { stripAccessHashes } from 'server/utils/queryHelpers/stripAccessHashes';
 import { contract } from 'utils/api/contract';
 
 import {
@@ -20,7 +21,7 @@ export const pubEdgeServer = s.router(contract.pubEdge, {
 		const edge = await getPubEdgeById(edgeId);
 
 		if (edge) {
-			return { status: 200, body: edge };
+			return { status: 200, body: stripAccessHashes(edge) };
 		}
 
 		throw new NotFoundError();
@@ -46,7 +47,7 @@ export const pubEdgeServer = s.router(contract.pubEdge, {
 				actorId: userId,
 			});
 
-			return { status: 201, body: edge };
+			return { status: 201, body: stripAccessHashes(edge) };
 		}
 		throw new ForbiddenError();
 	},
@@ -83,7 +84,7 @@ export const pubEdgeServer = s.router(contract.pubEdge, {
 					}),
 				}),
 			});
-			return { status: 200, body: edge };
+			return { status: 200, body: stripAccessHashes(edge) };
 		}
 		throw new ForbiddenError();
 	},
@@ -99,7 +100,7 @@ export const pubEdgeServer = s.router(contract.pubEdge, {
 				pubEdgeId,
 				approvedByTarget,
 			});
-			return { status: 200, body: edge };
+			return { status: 200, body: stripAccessHashes(edge) };
 		}
 		throw new ForbiddenError();
 	},

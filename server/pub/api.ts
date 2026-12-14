@@ -11,6 +11,7 @@ import { transformPubToResource } from 'deposit/transform/pub';
 import { assertValidResource } from 'deposit/validate';
 import { assertCommunityApprovedForDoi } from 'server/doi/permissions';
 import { generateDoi } from 'server/doi/queries';
+import { env } from 'server/env';
 import { verifyCaptchaPayload } from 'server/utils/captcha';
 import { BadRequestError, ForbiddenError, NotFoundError } from 'server/utils/errors';
 import { getPubDraftDoc } from 'server/utils/firebaseAdmin';
@@ -21,7 +22,6 @@ import { contract } from 'utils/api/contract';
 import { indexByProperty } from 'utils/arrays';
 import { assert, expect } from 'utils/assert';
 import { ensureUserIsCommunityAdmin } from 'utils/ensureUserIsCommunityAdmin';
-import { isDuqDuq, isProd } from 'utils/environment';
 import { createGetRequestIds } from 'utils/getRequestIds';
 import { omitKeys } from 'utils/objects';
 import { queryMany } from 'utils/query/queryMany';
@@ -323,9 +323,7 @@ export const pubServer = s.router(contract.pub, {
 
 			const { collectionId, ...createPubArgs } = body.pub ?? {};
 
-			const baseUrl = `${req.protocol}://${req.get(
-				isProd() || isDuqDuq() ? 'host' : 'localhost',
-			)}`;
+			const baseUrl = `http://127.0.0.1:${env.PORT}`;
 
 			const pub = await createPub({
 				communityId: community.id,

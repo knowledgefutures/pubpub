@@ -765,7 +765,7 @@ describe('/api/pubs/text', () => {
 			// filepath sends the ../ that a plain filename would drop
 			.attach('files', Buffer.from('still here'), {
 				filepath: '../../../text.txt',
-			} as { filename: string })
+			} as unknown as { filename: string })
 			.expect(200);
 
 		expect(body).toMatchObject({

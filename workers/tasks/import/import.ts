@@ -1,6 +1,6 @@
 import type { BaseSourceFile, ImporterFlags, SourceFile } from 'utils/api/schemas/import';
 
-import { fromPandoc, parsePandocJson, setPandocApiVersion } from '@pubpub/prosemirror-pandoc';
+import { fromPandoc, parsePandocJson } from '@pubpub/prosemirror-pandoc';
 import { spawnSync } from 'child_process';
 import path from 'path';
 
@@ -10,14 +10,13 @@ import { extensionToPandocFormat, type PandocFormat } from 'utils/import/formats
 import { extractBibliographyItems } from './bibliography';
 import { downloadAndConvertFiles } from './download';
 import { uploadExtractedMedia } from './extractedMedia';
+import { downgradeFigures } from './figures';
 import { getProposedMetadata, getRawMetadata } from './metadata';
 import { createTransformResources } from './resources';
 import { rules } from './rules';
 import { getTmpDirectoryPath } from './tmpDirectory';
 import { runTransforms } from './transforms';
 import { extensionFor } from './util';
-
-setPandocApiVersion([1, 22]);
 
 const dataRoot = env.NODE_ENV === 'production' ? '/app/.apt/usr/share/pandoc/data ' : '';
 
@@ -42,9 +41,11 @@ const createPandocArgs = (
 };
 
 const callPandoc = (tmpDirPath: string, files, args) => {
-	const proc = spawnSync('pandoc', [...files, ...args], {
+	const proc = spawnSync('pandoc', ['+RTS', '-M2g', '-RTS', ...files, ...args], {
 		maxBuffer: 1024 * 1024 * 25,
 		cwd: tmpDirPath,
+		timeout: 2 * 60 * 1000,
+		killSignal: 'SIGKILL',
 	});
 	const output = proc.stdout.toString();
 	const error = proc.stderr.toString();
@@ -106,7 +107,7 @@ const getPandocAst = ({
 	}
 	return {
 		pandocErrorOutput: pandocError,
-		pandocAst: runTransforms(parsePandocJson(pandocRawAst), importerFlags),
+		pandocAst: runTransforms(parsePandocJson(downgradeFigures(pandocRawAst)), importerFlags),
 	};
 };
 

@@ -1,10 +1,18 @@
-import { pandocUtils, RuleSet, transformers, transformUtils } from '@pubpub/prosemirror-pandoc';
+import {
+	pandocUtils,
+	RuleSet,
+	setPandocApiVersion,
+	transformers,
+	transformUtils,
+} from '@pubpub/prosemirror-pandoc';
 import md5 from 'crypto-js/md5';
 
 import { editorSchema } from 'components/Editor';
 import { renderToKatexString } from 'utils/katex';
 
 import { isAllowedExportMediaUrl } from '../export/mediaUrls';
+
+setPandocApiVersion([1, 23]);
 
 const { createAttr, flatten, intersperse, textFromStrSpace, textToStrSpace } = transformUtils;
 

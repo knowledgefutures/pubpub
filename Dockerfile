@@ -19,15 +19,18 @@ RUN apt-get update \
  # Pick correct pandoc .deb for current architecture (amd64 / arm64)
  && ARCH="$(dpkg --print-architecture)" \
  && if [ "$ARCH" = "amd64" ]; then \
-        PANDOC_DEB="https://github.com/jgm/pandoc/releases/download/2.19.2/pandoc-2.19.2-1-amd64.deb"; \
+        PANDOC_DEB="https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-1-amd64.deb"; \
+        PANDOC_SHA256="dedb81f20345b76d7168ba551d90abceb707977fece789a79874094fe3833915"; \
     elif [ "$ARCH" = "arm64" ]; then \
-        PANDOC_DEB="https://github.com/jgm/pandoc/releases/download/2.19.2/pandoc-2.19.2-1-arm64.deb"; \
+        PANDOC_DEB="https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-1-arm64.deb"; \
+        PANDOC_SHA256="3e8e676a641ff752284d474951fe7a7f4a08c04cb3915fe0b20049c1be27f6c4"; \
     else \
         echo "Unsupported architecture for pandoc: $ARCH" && exit 1; \
     fi \
- # Download and install Pandoc 2.19.2
- && curl -L -o /tmp/pandoc.deb "$PANDOC_DEB" \
- && dpkg -i /tmp/pandoc.deb || (apt-get -fy install && dpkg -i /tmp/pandoc.deb) \
+ # Download and install Pandoc 3.14
+ && curl -fL -o /tmp/pandoc.deb "$PANDOC_DEB" \
+ && echo "$PANDOC_SHA256  /tmp/pandoc.deb" | sha256sum -c - \
+ && (dpkg -i /tmp/pandoc.deb || (apt-get -fy install && dpkg -i /tmp/pandoc.deb)) \
  && rm /tmp/pandoc.deb \
  # Keep curl for health checks and clean apt cache
  && apt-get autoremove -y \

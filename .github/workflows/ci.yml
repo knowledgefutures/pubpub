@@ -58,7 +58,8 @@ jobs:
 
             - name: Install pandoc
               run: |
-                  curl -L -o /tmp/pandoc.deb https://github.com/jgm/pandoc/releases/download/2.19.2/pandoc-2.19.2-1-amd64.deb
+                  curl -fL -o /tmp/pandoc.deb https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-1-amd64.deb
+                  echo "dedb81f20345b76d7168ba551d90abceb707977fece789a79874094fe3833915  /tmp/pandoc.deb" | sha256sum -c -
                   sudo dpkg -i /tmp/pandoc.deb
 
             - name: Set up Java (for Firebase emulators)

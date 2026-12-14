@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { existsSync } from 'node:fs';
 import http from 'node:http';
 import { type Browser, chromium } from 'playwright-core';
+import { vi } from 'vitest';
 
 import * as publicFetch from 'server/utils/publicFetch';
 

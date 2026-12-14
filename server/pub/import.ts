@@ -11,6 +11,7 @@ import type {
 
 import mime from 'mime-types';
 import multer from 'multer';
+import path from 'path';
 
 import { labelFiles } from 'client/containers/Pub/PubDocument/PubFileImport/formats';
 import { createPubAttribution } from 'server/pubAttribution/queries';
@@ -39,8 +40,10 @@ export const createUploadMiddleware = async () => {
 			cb(null, tmpDirPath);
 		},
 		filename: (req, file, cb) => {
-			if (!file.originalname) {
-				throw new BadRequestError(new Error('No filename provided.'));
+			const filename = path.basename(file.originalname ?? '');
+			if (!filename || filename === '..') {
+				cb(new BadRequestError(new Error('No filename provided.')), '');
+				return;
 			}
 
 			if (file.mimetype === 'application/octet-stream') {
@@ -50,7 +53,7 @@ export const createUploadMiddleware = async () => {
 				}
 			}
 
-			cb(null, file.originalname);
+			cb(null, filename);
 		},
 	});
 

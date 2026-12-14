@@ -1,4 +1,4 @@
-import { execSync, spawnSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import Cite from 'citation-js';
 import path from 'path';
 
@@ -41,7 +41,13 @@ const extractCitationsUsingPandoc = (bibliographyTmpPath, docx = false) => {
 
 const getBibPathFromXslTransform = async (documentTmpPath) => {
 	const { path: bibFilePath } = await getTmpFileForExtension('bib');
-	execSync(`xsltproc --novalid -o ${bibFilePath} ${jatsToBibTransformerPath} ${documentTmpPath}`);
+	execFileSync('xsltproc', [
+		'--novalid',
+		'-o',
+		bibFilePath,
+		jatsToBibTransformerPath,
+		documentTmpPath,
+	]);
 	return bibFilePath;
 };
 

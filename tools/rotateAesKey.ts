@@ -1,6 +1,7 @@
 /**
  * Re-encrypt stored credentials from OLD_AES_ENCRYPTION_KEY to AES_ENCRYPTION_KEY. Reports by
- * default; writes only with --apply. Values already under the new key are left alone.
+ * default; writes only with --apply. Values already under the new key are left alone. With
+ * --skip-unreadable, values neither key opens are reported and left as they are.
  *
  *   OLD_AES_ENCRYPTION_KEY=... npm run tools-prod rotateAesKey
  *   OLD_AES_ENCRYPTION_KEY=... npm run tools-prod rotateAesKey -- --apply
@@ -11,6 +12,7 @@ import { sequelize } from 'server/sequelize';
 import { aes256Decrypt, aes256Encrypt } from 'utils/crypto';
 
 const apply = process.argv.includes('--apply');
+const skipUnreadable = process.argv.includes('--skip-unreadable');
 const oldKey = process.env.OLD_AES_ENCRYPTION_KEY ?? '';
 const newKey = env.AES_ENCRYPTION_KEY ?? '';
 
@@ -91,6 +93,7 @@ const main = async () => {
 		}
 		if (failures.length) {
 			console.log(`Readable with neither key:\n  ${failures.join('\n  ')}`);
+			if (skipUnreadable) return;
 			throw new Error('Some values could not be decrypted; nothing was written');
 		}
 	});

@@ -1,4 +1,4 @@
-import type { Request } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 
 import type * as types from 'types';
 
@@ -50,6 +50,18 @@ const ensureUserIsAdminOfPubCommunity = async (
 	}
 	return community;
 };
+
+/** Upload middleware that only accepts files after `authorize` passes */
+const uploadFilesFor =
+	(authorize: (req: Request) => Promise<unknown>) =>
+	async (req: Request, res: Response, next: NextFunction) => {
+		try {
+			await authorize(req);
+		} catch (err) {
+			return next(err);
+		}
+		return (await createUploadMiddleware())(req, res, next);
+	};
 
 type ManyRequestParams = {
 	query: Omit<types.PubsQuery, 'communityId'>;
@@ -332,11 +344,7 @@ export const pubServer = s.router(contract.pub, {
 			return { status: 201, body: { doc: task.doc, pub: pub.toJSON() } };
 		},
 		import: {
-			middleware: [
-				async (req, res, next) => {
-					return (await createUploadMiddleware())(req, res, next);
-				},
-			],
+			middleware: [uploadFilesFor((req) => ensureUserIsCommunityAdmin(req))],
 			handler: async ({ req, body, files }) => {
 				const community = await ensureUserIsCommunityAdmin(req);
 
@@ -363,9 +371,7 @@ export const pubServer = s.router(contract.pub, {
 		},
 		importToPub: {
 			middleware: [
-				async (req, res, next) => {
-					return (await createUploadMiddleware())(req, res, next);
-				},
+				uploadFilesFor((req) => ensureUserIsAdminOfPubCommunity(req, req.params.pubId)),
 			],
 			handler: async ({ req, body, files, params }) => {
 				await ensureUserIsAdminOfPubCommunity(req, params.pubId);
@@ -385,11 +391,7 @@ export const pubServer = s.router(contract.pub, {
 			},
 		},
 		convert: {
-			middleware: [
-				async (req, res, next) => {
-					return (await createUploadMiddleware())(req, res, next);
-				},
-			],
+			middleware: [uploadFilesFor((req) => ensureUserIsCommunityAdmin(req))],
 			handler: async ({ req, files }) => {
 				const result = await convertFiles({
 					// @ts-expect-error shh

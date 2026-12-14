@@ -743,6 +743,38 @@ describe('/api/pubs/text', () => {
 		});
 	});
 
+	it('does not let non-admins convert files via POST /api/pubs/text/convert', async () => {
+		const loggedOut = await login();
+		await loggedOut
+			.post('/api/pubs/text/convert')
+			.set('Host', getHost(models.community))
+			.attach('files', Buffer.from('text'), 'text.txt')
+			.expect(403);
+
+		const randomAgent = await login(models.randomUser);
+		await randomAgent
+			.post('/api/pubs/text/convert')
+			.set('Host', getHost(models.community))
+			.attach('files', Buffer.from('text'), 'text.txt')
+			.expect(403);
+	});
+
+	it('keeps uploaded files in the temporary directory', async () => {
+		const { body } = await adminAgent
+			.post('/api/pubs/text/convert')
+			// filepath sends the ../ that a plain filename would drop
+			.attach('files', Buffer.from('still here'), {
+				filepath: '../../../text.txt',
+			} as { filename: string })
+			.expect(200);
+
+		expect(body).toMatchObject({
+			doc: {
+				content: [{ type: 'paragraph', content: [{ type: 'text', text: 'still here' }] }],
+			},
+		});
+	});
+
 	let complicatedPubId!: string;
 	it('should convert a latex file with a bib and a figure to one document', async () => {
 		const paths = ['test.tex', 'test.bib', 'image1.png'];

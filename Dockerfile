@@ -3,9 +3,14 @@ FROM node:24-slim AS base
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
+# pnpm is installed into the image, readable by every user.
+ENV COREPACK_HOME="/usr/local/share/corepack"
 RUN corepack enable
 
 WORKDIR /app
+
+COPY package.json ./
+RUN corepack install
 
 # Install system packages listed in Aptfile (ignore comments/blank lines)
 COPY Aptfile /tmp/Aptfile
@@ -76,6 +81,10 @@ COPY --from=builder /app/static /app/static
 COPY --from=builder /app/tools /app/tools
 COPY --from=builder /app/package.json /app/package.json
 COPY --from=builder /app/pnpm-lock.yaml /app/pnpm-lock.yaml
+
+# pnpm comes from the image, never from the network at start.
+ENV COREPACK_ENABLE_NETWORK=0
+USER node
 
 EXPOSE 3000
 

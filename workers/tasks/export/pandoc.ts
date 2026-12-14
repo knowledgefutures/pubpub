@@ -184,9 +184,11 @@ const reactPubDoc = (options: ExportWithPandocOptions) => {
 };
 
 const callPandoc = (pandocJson: object, args: string[]) => {
-	const proc = spawnSync('pandoc', args, {
+	const proc = spawnSync('pandoc', ['+RTS', '-M2g', '-RTS', ...args], {
 		input: JSON.stringify(pandocJson),
 		maxBuffer: 1024 * 1024 * 25,
+		timeout: 5 * 60 * 1000,
+		killSignal: 'SIGKILL',
 	});
 	return { error: proc.stderr.toString(), success: proc.status === 0 };
 };

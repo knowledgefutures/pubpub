@@ -5,6 +5,9 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
+  '@pubpub/prosemirror-pandoc@1.1.5':
+    hash: 748785d5855a5d8136f75b124a2e6fe849669f2e72ea46e345c87aa34d2b26b1
+    path: patches/@pubpub__prosemirror-pandoc@1.1.5.patch
   reakit:
     hash: 31488077229fe3d19a71c66458b888c58eab18010632a29e3b5c485df77242a8
     path: patches/reakit.patch
@@ -153,7 +156,7 @@ importers:
         version: 0.1.10
       '@pubpub/prosemirror-pandoc':
         specifier: ^1.1.5
-        version: 1.1.5
+        version: 1.1.5(patch_hash=748785d5855a5d8136f75b124a2e6fe849669f2e72ea46e345c87aa34d2b26b1)
       '@pubpub/prosemirror-reactive':
         specifier: ^0.2.0
         version: 0.2.0
@@ -15248,7 +15251,7 @@ snapshots:
     dependencies:
       validate-with-xmllint: 1.2.1
 
-  '@pubpub/prosemirror-pandoc@1.1.5': {}
+  '@pubpub/prosemirror-pandoc@1.1.5(patch_hash=748785d5855a5d8136f75b124a2e6fe849669f2e72ea46e345c87aa34d2b26b1)': {}
 
   '@pubpub/prosemirror-reactive@0.2.0':
     dependencies:

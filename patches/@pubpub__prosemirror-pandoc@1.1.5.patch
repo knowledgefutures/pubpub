@@ -1,0 +1,12 @@
+diff --git a/dist/util.js b/dist/util.js
+index ff37e595e681f564c4b99cd33cb0f3b748348afb..0033dc347882555204e7dbff4718ac04418e9fa7 100644
+--- a/dist/util.js
++++ b/dist/util.js
+@@ -30,6 +30,7 @@ var callPandoc = function (source, inputFormat, outputFormat, extraArgs) {
+     if (outputFormat === void 0) { outputFormat = "json"; }
+     if (extraArgs === void 0) { extraArgs = []; }
+     return child_process_1.spawnSync("pandoc", __spreadArray([
++        "--sandbox",
+         "-f",
+         inputFormat,
+         "-t",

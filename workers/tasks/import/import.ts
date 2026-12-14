@@ -1,6 +1,6 @@
 import type { BaseSourceFile, ImporterFlags, SourceFile } from 'utils/api/schemas/import';
 
-import { fromPandoc, parsePandocJson, setPandocApiVersion } from '@pubpub/prosemirror-pandoc';
+import { fromPandoc, parsePandocJson } from '@pubpub/prosemirror-pandoc';
 import { spawnSync } from 'child_process';
 import path from 'path';
 
@@ -10,14 +10,13 @@ import { extensionToPandocFormat, type PandocFormat } from 'utils/import/formats
 import { extractBibliographyItems } from './bibliography';
 import { downloadAndConvertFiles } from './download';
 import { uploadExtractedMedia } from './extractedMedia';
+import { downgradeFigures } from './figures';
 import { getProposedMetadata, getRawMetadata } from './metadata';
 import { createTransformResources } from './resources';
 import { rules } from './rules';
 import { getTmpDirectoryPath } from './tmpDirectory';
 import { runTransforms } from './transforms';
 import { extensionFor } from './util';
-
-setPandocApiVersion([1, 22]);
 
 const dataRoot = env.NODE_ENV === 'production' ? '/app/.apt/usr/share/pandoc/data ' : '';
 
@@ -106,7 +105,7 @@ const getPandocAst = ({
 	}
 	return {
 		pandocErrorOutput: pandocError,
-		pandocAst: runTransforms(parsePandocJson(pandocRawAst), importerFlags),
+		pandocAst: runTransforms(parsePandocJson(downgradeFigures(pandocRawAst)), importerFlags),
 	};
 };
 

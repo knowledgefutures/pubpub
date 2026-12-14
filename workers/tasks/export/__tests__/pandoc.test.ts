@@ -67,7 +67,7 @@ describe('pandoc media filter', () => {
 			'title: "Title ![x](/tmp/local.png) <img src=\\"/tmp/local.png\\">"\n',
 		);
 		const input = {
-			'pandoc-api-version': [1, 22, 2, 1],
+			'pandoc-api-version': [1, 23, 1],
 			meta: {},
 			blocks: [
 				{ t: 'RawBlock', c: ['html', '<img src="/tmp/local.png">'] },

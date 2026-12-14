@@ -25,6 +25,7 @@ services:
         image: ghcr.io/knowledgefutures/pubpub:${IMAGE_TAG}
         environment:
             NODE_ENV: production
+            PUBPUB_SERVICE: app
             PORT: '3000'
             APP_COMMIT: '${APP_COMMIT:-}'
             # Reuse the existing env var name, but point it at the in-swarm broker:
@@ -60,6 +61,7 @@ services:
         image: ghcr.io/knowledgefutures/pubpub:${IMAGE_TAG}
         environment:
             NODE_ENV: production
+            PUBPUB_SERVICE: worker
             APP_COMMIT: '${APP_COMMIT:-}'
             CLOUDAMQP_URL: 'amqp://appuser:apppassword@rabbitmq:5672/appvhost'
         command: ['pnpm', 'run', 'workers-prod']
@@ -129,6 +131,7 @@ services:
         image: ghcr.io/knowledgefutures/pubpub:${IMAGE_TAG}
         environment:
             NODE_ENV: production
+            PUBPUB_SERVICE: cron
             APP_COMMIT: '${APP_COMMIT:-}'
             CLOUDAMQP_URL: 'amqp://appuser:apppassword@rabbitmq:5672/appvhost'
         command: ['pnpm', 'run', 'cron']
@@ -151,6 +154,7 @@ services:
         image: ghcr.io/knowledgefutures/pubpub:${IMAGE_TAG}
         environment:
             NODE_ENV: production
+            PUBPUB_SERVICE: pubstash
             PORT: '8080'
             MAX_CONCURRENCY: '4'
             CHROMIUM_PATH: '/usr/bin/chromium'

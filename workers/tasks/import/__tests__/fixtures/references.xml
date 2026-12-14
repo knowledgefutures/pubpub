@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE article PUBLIC "-//NLM//DTD JATS (Z39.96) Journal Archiving and Interchange DTD v1.2 20190208//EN" "JATS-archivearticle1.dtd">
+<article xmlns:xlink="http://www.w3.org/1999/xlink">
+<front><article-meta><title-group><article-title>Ignored</article-title></title-group></article-meta></front>
+<body><p>Body <xref ref-type="bibr" rid="r1">1</xref></p></body>
+<back>
+<ref-list>
+<title>References</title>
+<ref id="r1"><label>1</label><element-citation publication-type="journal">
+  <person-group person-group-type="author"><name><surname>Doe</surname><given-names>Jane A.</given-names><suffix>Jr.</suffix></name><name><surname>O&apos;Neil</surname><given-names>P &amp; Q</given-names></name></person-group>
+  <person-group person-group-type="editor"><string-name><surname>Ed</surname> <given-names>Itor</given-names></string-name></person-group>
+  <collab>The <italic>Big</italic> Group</collab>
+  <article-title>A <italic>study</italic> of &#x3b1;-things<sup>2</sup></article-title>
+  <source>Journal of <bold>Things</bold></source><year>2019</year><month number="3">March</month><volume>12</volume><issue>4</issue>
+  <fpage>101</fpage><lpage>110</lpage><pub-id pub-id-type="doi">10.1234/abc.def</pub-id><pub-id pub-id-type="pmid">123</pub-id>
+  <comment>See <ext-link ext-link-type="uri" xlink:href="http://x.test">here</ext-link></comment>
+</element-citation></ref>
+<ref id="r2"><mixed-citation publication-type="book" id="own-id">Smith J. <source>The Book</source>. <publisher-name>Press</publisher-name>, <publisher-loc>City</publisher-loc>; <year>2001</year>. <isbn>978-3-16-148410-0</isbn> <edition>2</edition> <series>Ser</series> <volume>3</volume><month>06</month><address>Addr</address><organization>Org</organization></mixed-citation></ref>
+<ref><label>[3<!-- c -->]</label><element-citation publication-type="book-chapter"><chapter-title>Chap <italic>T</italic></chapter-title><source>Container</source><chapter>5</chapter><person-group person-group-type="translator"><name><surname>Tr</surname></name></person-group><fpage>1</fpage><year>1999</year></element-citation></ref>
+<ref id="r4"><element-citation publication-type="thesis"><source>My Thesis</source><school>Uni</school><year>2010</year><month number="12"/><fpage>iv</fpage><lpage>200</lpage></element-citation></ref>
+<ref id="r5"><element-citation publication-type="conference"><source>Proc</source><person-group person-group-type="author"><name><surname>A</surname><given-names>B</given-names></name><string-name>Free Form</string-name><string-name><surname>S2</surname></string-name></person-group><year>2020</year></element-citation></ref>
+<ref id="r6"><element-citation publication-type="web"><ext-link>http://example.org/a?b=1&amp;c=2</ext-link><source>Site</source><year>2022</year><number>7</number><month number="0"/><note>n1</note></element-citation></ref>
+<ref id="r7"><citation-alternatives><element-citation><title>No type</title></element-citation><mixed-citation publication-type="inbook"><booktitle>BT</booktitle><title>T</title></mixed-citation></citation-alternatives><note><p>ref note</p></note></ref>
+<ref id="r8"><label>8</label><mixed-citation publication-type="article-journal"><abstract>Abs <year>1800</year> text</abstract><journal>J2</journal><number>9</number><month number="13"/><month number="x"/><month number="1.5"/><month number=" 2 "/></mixed-citation><issn>0000-0000</issn><issn>1234-5678</issn><pub-date><year>1</year><month number="11"/></pub-date><name><surname>Loose</surname></name><?pi x?></ref>
+<ref id="r9"><element-citation publication-type="report"><title>Rep</title><![CDATA[ <raw> & ]]></element-citation></ref>
+</ref-list>
+</back>
+</article>

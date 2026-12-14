@@ -41,9 +41,11 @@ const createPandocArgs = (
 };
 
 const callPandoc = (tmpDirPath: string, files, args) => {
-	const proc = spawnSync('pandoc', [...files, ...args], {
+	const proc = spawnSync('pandoc', ['+RTS', '-M2g', '-RTS', ...files, ...args], {
 		maxBuffer: 1024 * 1024 * 25,
 		cwd: tmpDirPath,
+		timeout: 2 * 60 * 1000,
+		killSignal: 'SIGKILL',
 	});
 	const output = proc.stdout.toString();
 	const error = proc.stderr.toString();

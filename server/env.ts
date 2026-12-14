@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { type Env, envSchema } from './envSchema';
+import { isListedService, serviceEnv } from './serviceEnv';
 
 type EnvKey = keyof Env;
 type RawEnvSnapshot = Partial<Record<EnvKey, string | undefined>>;
@@ -9,20 +10,23 @@ export type { Env } from './envSchema';
 
 export { envSchema } from './envSchema';
 
-// A service other than the app is given only the values it uses (infra/deploy-remote.sh),
-// so the required ones it was not given are left out of its check.
+// A service other than the app is given only the values listed for it in
+// serviceEnv.ts, so the required ones it is not given are left out of its check.
 const service = process.env.PUBPUB_SERVICE;
-const getsEveryValue = !service || service === 'app';
+if (service && service !== 'app' && !isListedService(service)) {
+	throw new Error(`PUBPUB_SERVICE names no service: ${service}`);
+}
+const given = service && service !== 'app' ? new Set<string>(serviceEnv[service]) : null;
 const withheldKeys = new Set<string>();
 
 function schemaForService() {
 	withheldKeys.clear();
-	if (getsEveryValue) {
+	if (!given) {
 		return envSchema;
 	}
 	const relaxed: Record<string, z.ZodTypeAny> = {};
 	for (const [key, field] of Object.entries(envSchema.shape)) {
-		if (process.env[key] === undefined && !field.isOptional()) {
+		if (!given.has(key) && process.env[key] === undefined && !field.isOptional()) {
 			relaxed[key] = field.optional();
 			withheldKeys.add(key);
 		}
@@ -107,7 +111,7 @@ export const env: Env = new Proxy({} as Env, {
 		const parsedEnv = getParsedEnv();
 		if (withheldKeys.has(property)) {
 			throw new Error(
-				`${property} is not given to the ${service} service. Add it to that service's list in infra/deploy-remote.sh.`,
+				`${property} is not given to the ${service} service. Add it to that service's list in server/serviceEnv.ts.`,
 			);
 		}
 		return parsedEnv[property as EnvKey];

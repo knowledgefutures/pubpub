@@ -96,6 +96,13 @@ export const envSchema = z.object({
 		.optional()
 		.describe('AWS secret key for backup operations'),
 
+	// ── Archive ────────────────────────────────────────────────────────
+	AWS_ARCHIVE_ACCESS_KEY_ID: z.string().optional().describe('AWS access key for archive storage'),
+	AWS_ARCHIVE_SECRET_ACCESS_KEY: z
+		.string()
+		.optional()
+		.describe('AWS secret key for archive storage'),
+
 	// ── S3 Backup, again? ───────────────────────────────────────────────
 	S3_BACKUP_ENDPOINT: z.string().optional().describe('S3-compatible endpoint for backups'),
 	S3_BACKUP_ACCESS_KEY: z

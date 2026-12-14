@@ -1,5 +1,6 @@
 import { Router } from 'express';
 
+import { ForbiddenError } from 'server/utils/errors';
 import { wrap } from 'server/wrap';
 import { extractDoiFromUrl, isDoi } from 'utils/crossref/parseDoi';
 import { parseUrl } from 'utils/urls';
@@ -15,6 +16,9 @@ export const router = Router();
 router.get(
 	'/api/pubEdgeProposal',
 	wrap(async (req, res) => {
+		if (!req.user?.id) {
+			throw new ForbiddenError();
+		}
 		const { object } = req.query;
 		const url = parseUrl(object);
 

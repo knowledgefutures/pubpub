@@ -4,6 +4,9 @@ import { promisify } from 'util';
 
 import { User } from 'server/models';
 import { sendPasswordResetEmail } from 'server/utils/email';
+import { communityUrl } from 'utils/canonicalUrls';
+import { findCommunityByHostname } from 'utils/ensureUserIsCommunityAdmin';
+import { isDuqDuq } from 'utils/environment';
 import { generateHash } from 'utils/hashes';
 
 type CreatePasswordResetInputValues = {
@@ -11,9 +14,17 @@ type CreatePasswordResetInputValues = {
 };
 
 type UpdatePasswordResetInputValues = {
-	resetHash: string;
-	slug: string;
+	resetHash: unknown;
+	slug: unknown;
 	password: string;
+};
+
+const getResetBaseUrl = async (hostname: string) => {
+	const community = await findCommunityByHostname(hostname);
+	if (community) {
+		return communityUrl(community);
+	}
+	return isDuqDuq() ? 'https://www.duqduq.org' : 'https://www.pubpub.org';
 };
 
 export const createPasswordReset = (
@@ -41,55 +52,42 @@ export const createPasswordReset = (
 				individualHooks: true,
 			});
 		})
-		.then((updatedUserData) => {
+		.then(async (updatedUserData) => {
 			const updatedUser = updatedUserData[1][0];
+			const baseUrl = await getResetBaseUrl(hostname);
 			return sendPasswordResetEmail({
 				toEmail: updatedUser.email,
-				resetUrl: `https://${hostname}/password-reset/${updatedUser.resetHash}/${updatedUser.slug}`,
+				resetUrl: `${baseUrl}/password-reset/${updatedUser.resetHash}/${updatedUser.slug}`,
 			});
 		});
 };
 
-export const updatePasswordReset = (
-	inputValues: UpdatePasswordResetInputValues,
-	user: types.User,
-) => {
-	const resetHash = inputValues.resetHash;
-	const slug = inputValues.slug;
+export const updatePasswordReset = async (inputValues: UpdatePasswordResetInputValues) => {
+	const { resetHash, slug } = inputValues;
+	if (typeof resetHash !== 'string' || !resetHash || typeof slug !== 'string' || !slug) {
+		throw new Error('Invalid reset hash');
+	}
 	const currentTime = Date.now();
 
-	const whereQuery = user.id ? { id: user.id } : { resetHash, slug };
+	const userData = await User.findOne({ where: { resetHash, slug } });
+	if (!userData) {
+		throw new Error("User doesn't exist");
+	}
+	if (!userData.resetHashExpiration || Number(userData.resetHashExpiration) < currentTime) {
+		throw new Error('Hash is expired');
+	}
 
-	return User.findOne({
-		where: whereQuery,
-	})
-		.then((userData) => {
-			if (!userData) {
-				throw new Error("User doesn't exist");
-			}
-			if (
-				!user.id &&
-				resetHash &&
-				userData.resetHashExpiration &&
-				Number(userData.resetHashExpiration) < currentTime
-			) {
-				throw new Error('Hash is expired');
-			}
-
-			/* Promisify the setPassword function, and use .update to match API convention */
-			const setPassword = promisify(userData.setPassword.bind(userData));
-			return setPassword(inputValues.password);
-		})
-		.then((passwordResetData) => {
-			const updateData = {
-				hash: passwordResetData?.dataValues.hash,
-				salt: passwordResetData?.dataValues.salt,
-				resetHash: '',
-				resetHashExpiration: new Date(currentTime),
-				passwordDigest: 'sha512',
-			};
-			return User.update(updateData, {
-				where: whereQuery,
-			});
-		});
+	/* Promisify the setPassword function, and use .update to match API convention */
+	const setPassword = promisify(userData.setPassword.bind(userData));
+	const passwordResetData = await setPassword(inputValues.password);
+	return User.update(
+		{
+			hash: passwordResetData?.dataValues.hash,
+			salt: passwordResetData?.dataValues.salt,
+			resetHash: null,
+			resetHashExpiration: new Date(currentTime),
+			passwordDigest: 'sha512',
+		},
+		{ where: { id: userData.id } },
+	);
 };

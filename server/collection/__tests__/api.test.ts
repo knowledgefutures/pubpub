@@ -245,6 +245,43 @@ it('updates only expected values on an existing collection', async () => {
 	expect(updatedCollection.doi).not.toEqual('dont_change_me_lol');
 });
 
+it('sanitizes html blocks in a collection layout', async () => {
+	const { admin, community } = models;
+	const collection = await createCollection({
+		communityId: community.id,
+		kind: 'issue',
+		title: 'The Book of Html',
+	});
+	const agent = await login(admin);
+	await agent
+		.put('/api/collections')
+		.send({
+			id: collection.id,
+			communityId: community.id,
+			layout: {
+				isNarrow: false,
+				blocks: [
+					{
+						type: 'html',
+						id: 'abc',
+						content: {
+							html: '<p>ok</p><img src="https://x.org/a.png" onerror="alert(1)">',
+						},
+					},
+				],
+			},
+		})
+		.expect(200);
+	const collectionNow = await Collection.findOne({ where: { id: collection.id } });
+	expect(collectionNow?.layout.blocks).toEqual([
+		{
+			type: 'html',
+			id: 'abc',
+			content: { html: '<p>ok</p><img src="https://x.org/a.png" />' },
+		},
+	]);
+});
+
 it('will not assign a slug belonging to another collection', async () => {
 	const { admin, community, slugCollection } = models;
 	const agent = await login(admin);

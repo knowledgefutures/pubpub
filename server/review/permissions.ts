@@ -19,7 +19,10 @@ export const getPermissions = async ({
 	}
 
 	const pub = await Pub.findOne({ where: { id: pubId } });
-	const hasAccessHash = pub?.reviewHash === reviewAccessHash;
+	const hasAccessHash =
+		typeof reviewAccessHash === 'string' &&
+		reviewAccessHash.length > 0 &&
+		pub?.reviewHash === reviewAccessHash;
 
 	const scopeData = await getScope({
 		communityId,

@@ -209,6 +209,21 @@ describe('createPubAttribution()', () => {
 		expect(caNow).toEqual(null);
 	});
 
+	it('does not update or destroy attributions of a different pub', async () => {
+		const { pubManager, community, pub, ea } = models;
+		const agent = await login(pubManager);
+		await agent
+			.put('/api/pubAttributions')
+			.send({ name: 'Changed', communityId: community.id, pubId: pub.id, id: ea.id })
+			.expect(404);
+		await agent
+			.delete('/api/pubAttributions')
+			.send({ communityId: community.id, pubId: pub.id, id: ea.id })
+			.expect(200);
+		const eaNow = await PubAttribution.findOne({ where: { id: ea.id } });
+		expect(eaNow?.name).toEqual('Ea');
+	});
+
 	it('batch creates pub attributions', async () => {
 		const { pubManager, community, pub } = models;
 		const agent = await login(pubManager);

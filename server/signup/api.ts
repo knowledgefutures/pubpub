@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import { verifyCaptchaPayload } from 'server/utils/captcha';
+import { getEmailHost } from 'server/utils/email/baseUrl';
 import { isHoneypotFilled } from 'server/utils/honeypot';
 
 import { createSignup, DuplicateEmailError } from './queries';
@@ -16,7 +17,7 @@ router.post('/api/signup', async (req, res) => {
 		return res.status(400).json('Please complete the verification and try again.');
 	}
 	const { _honeypot, altcha: _altcha, ...body } = req.body;
-	return createSignup(body, req.hostname)
+	return createSignup(body, await getEmailHost(req.hostname))
 		.then(() => res.status(201).json(true))
 		.catch((err) => {
 			if (err instanceof DuplicateEmailError) {

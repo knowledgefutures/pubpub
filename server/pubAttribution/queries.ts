@@ -5,6 +5,7 @@ import type { Permissions } from './permissions';
 import assert from 'assert';
 
 import { includeUserModel, PubAttribution } from 'server/models';
+import { NotFoundError } from 'server/utils/errors';
 import { expect } from 'utils/assert';
 import ensureUserForAttribution from 'utils/ensureUserForAttribution';
 
@@ -55,7 +56,7 @@ export const createPubAttribution = async ({
 };
 
 export const updatePubAttribution = async (
-	inputValues: UpdateParams<PubAttribution> & { pubAttributionId: string },
+	inputValues: UpdateParams<PubAttribution> & { pubAttributionId: string; pubId: string },
 	updatePermissions: Permissions['update'],
 ) => {
 	// Filter to only allow certain fields to be updated
@@ -69,14 +70,16 @@ export const updatePubAttribution = async (
 		}
 	});
 
-	await PubAttribution.update(filteredValues, {
-		where: { id: inputValues.pubAttributionId },
-	});
+	const where = { id: inputValues.pubAttributionId, pubId: inputValues.pubId };
+	if (!(await PubAttribution.findOne({ where, attributes: ['id'] }))) {
+		throw new NotFoundError();
+	}
+	await PubAttribution.update(filteredValues, { where });
 	return filteredValues;
 };
 
-export const destroyPubAttribution = (inputValues: { pubAttributionId: string }) => {
+export const destroyPubAttribution = (inputValues: { pubAttributionId: string; pubId: string }) => {
 	return PubAttribution.destroy({
-		where: { id: inputValues.pubAttributionId },
+		where: { id: inputValues.pubAttributionId, pubId: inputValues.pubId },
 	});
 };

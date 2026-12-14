@@ -1,5 +1,6 @@
 import { Router } from 'express';
 
+import { ReviewNew } from 'server/models';
 import { wrap } from 'server/wrap';
 
 import { getPermissions } from './permissions';
@@ -22,8 +23,15 @@ router.post(
 		const requestIds = getRequestIds(req);
 		const { id, name, accessHash } = req.body;
 		getPermissions(requestIds, accessHash)
-			.then((permissions) => {
+			.then(async (permissions) => {
 				if (!permissions.create) {
+					throw new Error('Not Authorized');
+				}
+				const review = await ReviewNew.findOne({
+					where: { id, pubId: requestIds.pubId },
+					attributes: ['id'],
+				});
+				if (!review) {
 					throw new Error('Not Authorized');
 				}
 				return createReviewer({

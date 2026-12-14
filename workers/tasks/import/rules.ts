@@ -4,6 +4,8 @@ import md5 from 'crypto-js/md5';
 import { editorSchema } from 'components/Editor';
 import { renderToKatexString } from 'utils/katex';
 
+import { isAllowedExportMediaUrl } from '../export/mediaUrls';
+
 const { createAttr, flatten, intersperse, textFromStrSpace, textToStrSpace } = transformUtils;
 
 const {
@@ -251,19 +253,22 @@ rules.fromProsemirrorNode('image', (node) => {
 	const maybeAltTextDoc = getPandocDocForHtmlString(node.attrs.altText as string);
 	const altTextInlines = maybeAltTextDoc.blocks[0]?.content ?? [];
 	const captionBlocks = htmlStringToPandocBlocks(node.attrs.caption as string);
+	const imageOrAltText = isAllowedExportMediaUrl(node.attrs.url)
+		? [
+				{
+					type: 'Image',
+					content: altTextInlines,
+					target: {
+						url: node.attrs.url.toString(),
+						title: '',
+					},
+					attr: createAttr(node.attrs.id),
+				},
+			]
+		: altTextInlines;
 	const imageWrappedInPlain = {
 		type: 'Plain',
-		content: [
-			{
-				type: 'Image',
-				content: altTextInlines,
-				target: {
-					url: node.attrs.url.toString(),
-					title: '',
-				},
-				attr: createAttr(node.attrs.id),
-			},
-		],
+		content: imageOrAltText,
 	};
 	if (captionBlocks.length > 0) {
 		return [imageWrappedInPlain, ...captionBlocks];

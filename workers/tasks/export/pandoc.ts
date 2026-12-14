@@ -34,7 +34,9 @@ const getTemplatePath = (pandocTarget: string) => {
 	return path.join(__dirname, 'templates', `default.${targetExtension}`);
 };
 
-const createPandocArgs = (
+const httpsMediaOnlyFilterPath = path.join(__dirname, 'filters', 'httpsMediaOnly.lua');
+
+export const createPandocArgs = (
 	pandocTarget: PandocTarget,
 	pandocFlags: PandocFlag[],
 	tmpFilePath: string,
@@ -53,6 +55,7 @@ const createPandocArgs = (
 		metadataFilePath && [`--metadata-file=${metadataFilePath}`],
 		bibliographyFilePath && [`--bibliography=${bibliographyFilePath}`],
 		['--citeproc'],
+		[`--lua-filter=${httpsMediaOnlyFilterPath}`],
 	]
 		.filter((x): x is string[] => !!x)
 		.reduce((acc, next) => [...acc, ...next], []);

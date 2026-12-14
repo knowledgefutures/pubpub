@@ -170,6 +170,24 @@ deploy_stack() (
 	names_yaml | sudo --preserve-env="$keep" docker stack deploy \
 		-c - -c stack.yml --with-registry-auth --resolve-image always --prune "$STACK_NAME"
 )
+# The db role's password follows DATABASE_URL, set before any task starts with it.
+sync_db_password() (
+	local url="${VALUES[DATABASE_URL]:-}" userinfo user pw db
+	[[ -n "$url" ]] || return 0
+	db="$(sudo docker ps -q -f "name=${STACK_NAME}_db" | head -1)"
+	[[ -n "$db" ]] || return 0
+	userinfo="${url#*://}"
+	userinfo="${userinfo%@*}"
+	user="${userinfo%%:*}"
+	pw="${userinfo#*:}"
+	pw="$(printf '%b' "${pw//%/\\x}")"
+	[[ -n "$user" && -n "$pw" && "$pw" != "$userinfo" ]] || return 0
+	printf "ALTER ROLE \"%s\" PASSWORD '%s';\n" "${user//\"/}" "${pw//\'/\'\'}" |
+		sudo docker exec -i "$db" psql -q -v ON_ERROR_STOP=1 -U "$user" -d postgres >/dev/null
+	echo "db password synced for $user"
+)
+sync_db_password
+
 deploy_stack
 
 # show progress

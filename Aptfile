@@ -2,10 +2,6 @@
 
 # https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-1-amd64.deb
 
-# xsltproc is ued to extract bibliographies from XML (JATS) files on import
-
-xsltproc
-
 # poppler-utils contains pdftoppm, which we use to import PDF graphics as web-friendy images
 
 poppler-utils

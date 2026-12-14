@@ -1,12 +1,10 @@
-import { execFileSync, spawnSync } from 'child_process';
+import { spawnSync } from 'child_process';
 import Cite from 'citation-js';
 import fs from 'fs';
-import path from 'path';
 
 import { getTmpFileForExtension } from '../export/util';
+import { jatsToBibtex } from './jatsBibliography';
 import { extensionFor } from './util';
-
-const jatsToBibTransformerPath = path.join(__dirname, 'xslt', 'jats-to-bib.xsl');
 
 export const extractRefBlocks = (pandocAst) => {
 	const refsBlock = pandocAst.blocks.find(
@@ -43,19 +41,9 @@ const extractCitationsUsingPandoc = (bibliographyTmpPath, docx = false) => {
 	);
 };
 
-const getBibPathFromXslTransform = async (documentTmpPath) => {
-	if (/<!ENTITY/i.test(fs.readFileSync(documentTmpPath, 'utf8'))) {
-		throw new Error('XML entity declarations are not supported');
-	}
+const getBibPathFromJats = async (documentTmpPath) => {
 	const { path: bibFilePath } = await getTmpFileForExtension('bib');
-	execFileSync('xsltproc', [
-		'--novalid',
-		'--nonet',
-		'-o',
-		bibFilePath,
-		jatsToBibTransformerPath,
-		documentTmpPath,
-	]);
+	fs.writeFileSync(bibFilePath, jatsToBibtex(fs.readFileSync(documentTmpPath)));
 	return bibFilePath;
 };
 
@@ -64,7 +52,7 @@ export const extractBibliographyItems = async ({ bibliography, document, extract
 		return extractCitationsUsingPandoc(bibliography.tmpPath);
 	}
 	if (document && extensionFor(document.tmpPath) === 'xml' && extractBibFromJats) {
-		const generatedBibPath = await getBibPathFromXslTransform(document.tmpPath);
+		const generatedBibPath = await getBibPathFromJats(document.tmpPath);
 		return extractCitationsUsingPandoc(generatedBibPath);
 	}
 	if (document && extensionFor(document.tmpPath) === 'docx') {

@@ -7,6 +7,7 @@ import path from 'path';
 import { env } from 'server/env';
 import { extensionToPandocFormat, type PandocFormat } from 'utils/import/formats';
 
+import { converterEnv } from '../../utils/converterEnv';
 import { extractBibliographyItems } from './bibliography';
 import { downloadAndConvertFiles } from './download';
 import { uploadExtractedMedia } from './extractedMedia';
@@ -44,6 +45,7 @@ const callPandoc = (tmpDirPath: string, files, args) => {
 	const proc = spawnSync('pandoc', ['+RTS', '-M2g', '-RTS', ...files, ...args], {
 		maxBuffer: 1024 * 1024 * 25,
 		cwd: tmpDirPath,
+		env: converterEnv(),
 		timeout: 2 * 60 * 1000,
 		killSignal: 'SIGKILL',
 	});

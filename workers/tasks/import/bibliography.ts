@@ -3,6 +3,7 @@ import Cite from 'citation-js';
 import fs from 'fs';
 import path from 'path';
 
+import { converterEnv } from '../../utils/converterEnv';
 import { getTmpFileForExtension } from '../export/util';
 import { extensionFor } from './util';
 
@@ -30,6 +31,7 @@ const extractCitationsUsingPandoc = (bibliographyTmpPath, docx = false) => {
 		pandocOptions.push('-f', 'docx+citations');
 	}
 	const proc = spawnSync('pandoc', ['+RTS', '-M1g', '-RTS', ...pandocOptions], {
+		env: converterEnv(),
 		timeout: 60 * 1000,
 		killSignal: 'SIGKILL',
 	});
@@ -48,14 +50,11 @@ const getBibPathFromXslTransform = async (documentTmpPath) => {
 		throw new Error('XML entity declarations are not supported');
 	}
 	const { path: bibFilePath } = await getTmpFileForExtension('bib');
-	execFileSync('xsltproc', [
-		'--novalid',
-		'--nonet',
-		'-o',
-		bibFilePath,
-		jatsToBibTransformerPath,
-		documentTmpPath,
-	]);
+	execFileSync(
+		'xsltproc',
+		['--novalid', '--nonet', '-o', bibFilePath, jatsToBibTransformerPath, documentTmpPath],
+		{ env: converterEnv() },
+	);
 	return bibFilePath;
 };
 

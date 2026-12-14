@@ -9,9 +9,30 @@ export type { Env } from './envSchema';
 
 export { envSchema } from './envSchema';
 
+// A service other than the app is given only the values it uses (infra/deploy-remote.sh),
+// so the required ones it was not given are left out of its check.
+const service = process.env.PUBPUB_SERVICE;
+const getsEveryValue = !service || service === 'app';
+const withheldKeys = new Set<string>();
+
+function schemaForService() {
+	withheldKeys.clear();
+	if (getsEveryValue) {
+		return envSchema;
+	}
+	const relaxed: Record<string, z.ZodTypeAny> = {};
+	for (const [key, field] of Object.entries(envSchema.shape)) {
+		if (process.env[key] === undefined && !field.isOptional()) {
+			relaxed[key] = field.optional();
+			withheldKeys.add(key);
+		}
+	}
+	return envSchema.extend(relaxed);
+}
+
 function parseEnv() {
 	try {
-		return envSchema.parse(process.env);
+		return schemaForService().parse(process.env) as Env;
 	} catch (e) {
 		if (e instanceof z.ZodError) {
 			console.error('Invalid environment variables:');
@@ -83,7 +104,13 @@ export const env: Env = new Proxy({} as Env, {
 			return undefined;
 		}
 
-		return getParsedEnv()[property as EnvKey];
+		const parsedEnv = getParsedEnv();
+		if (withheldKeys.has(property)) {
+			throw new Error(
+				`${property} is not given to the ${service} service. Add it to that service's list in infra/deploy-remote.sh.`,
+			);
+		}
+		return parsedEnv[property as EnvKey];
 	},
 	set: (_, property, value) => {
 		if (typeof property !== 'string' || !envKeySet.has(property)) {

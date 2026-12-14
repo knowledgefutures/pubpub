@@ -16,6 +16,7 @@ import { editorSchema, getReactedDocFromJson } from 'components/Editor';
 import { getPathToCslFileForCitationStyleKind } from 'server/utils/citations';
 import { normalizeOrcid } from 'utils/orcid';
 
+import { converterEnv } from '../../utils/converterEnv';
 import { rules } from '../import/rules';
 import {
 	getPandocNotesById,
@@ -186,6 +187,7 @@ const reactPubDoc = (options: ExportWithPandocOptions) => {
 const callPandoc = (pandocJson: object, args: string[]) => {
 	const proc = spawnSync('pandoc', ['+RTS', '-M2g', '-RTS', ...args], {
 		input: JSON.stringify(pandocJson),
+		env: converterEnv(),
 		maxBuffer: 1024 * 1024 * 25,
 		timeout: 5 * 60 * 1000,
 		killSignal: 'SIGKILL',

@@ -10,9 +10,10 @@
 #
 # The values stay in this shell's memory; nothing here writes them to a file.
 # Docker gets them as the environment of `docker stack deploy`: a second
-# compose file, made here and piped in on docker's stdin, lists every key's
-# name, with no value, for each service that used to read infra/.env, and the
-# docker CLI fills each from its own environment. stack.yml comes after it, so
+# compose file, made here and piped in on docker's stdin, lists for each
+# service the names of the values it gets (see SERVICE_KEYS below), with no
+# value, and the docker CLI fills each from its own environment. stack.yml
+# comes after it, so
 # a value stack.yml sets (NODE_ENV, PORT, CLOUDAMQP_URL…) still wins, as it
 # did over the env_file. Swarm then keeps the values in each service's spec,
 # which is how it passes environment to a container: `docker service inspect`
@@ -26,9 +27,50 @@ BRANCH="${4:-main}"
 SWARM_ADDR="${5:-}"
 
 STACK_NAME=pubpub
-# The services that read infra/.env before. The proxy (Caddy) never used any
-# of it, so it no longer gets the app's values.
+# The services that get values. The proxy (Caddy) gets none.
 APP_SERVICES=(app worker cron pubstash)
+
+# Which values each service gets. The app gets every value except NOT_APP.
+# The others get only the names listed here: a value one of them starts to
+# read has to be added to its list, or that service fails when it reads it.
+NOT_APP="
+	AWS_BACKUP_ACCESS_KEY_ID AWS_BACKUP_SECRET_ACCESS_KEY BACKUPS_SECRET
+	S3_BACKUP_ENDPOINT S3_BACKUP_ACCESS_KEY S3_BACKUP_SECRET_KEY
+	SENTRY_AUTH_TOKEN
+"
+EVERY_SERVICE="
+	PUBPUB_PRODUCTION IS_DUQDUQ IS_QUBQUB DEBUG_LOG
+	KF_WHISTLE_URL KF_WHISTLE_PROJECT KF_WHISTLE_ENVIRONMENT
+"
+DATABASE="
+	DATABASE_URL SEQUELIZE_MAX_CONNECTIONS SEQUELIZE_IDLE_TIMEOUT
+	SEQUELIZE_ACQUIRE_TIMEOUT SEQUELIZE_MAX_USES LARGE_COMMUNITY_SLUGS
+"
+EMAIL="SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS MAILCHIMP_API_KEY"
+CACHE_PURGE="
+	FASTLY_SERVICE_ID FASTLY_PURGE_TOKEN FASTLY_SERVICE_ID_DUQDUQ FASTLY_PURGE_TOKEN_DUQDUQ
+	CLOUDFLARE_ZONE_TAG CLOUDFLARE_CACHE_PURGE_API_TOKEN CLOUDFRONT_ASSETS_DISTRIBUTION_ID
+"
+declare -A SERVICE_KEYS=(
+	[worker]="
+		$EVERY_SERVICE $DATABASE $EMAIL $CACHE_PURGE
+		FIREBASE_SERVICE_ACCOUNT_BASE64 AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY JWT_SIGNING_SECRET
+		AES_ENCRYPTION_KEY DOI_LOGIN_ID DOI_LOGIN_PASSWORD DOI_SUBMISSION_URL DATACITE_DEPOSIT_URL
+		UNDERLAY_API_BASE_URL DEFAULT_QUEUE_TASK_PRIORITY WORKER_MAX_OLD_SPACE_MB FORCE_BASE_PUBPUB
+	"
+	[cron]="
+		$EVERY_SERVICE $DATABASE $EMAIL $CACHE_PURGE
+		FIREBASE_SERVICE_ACCOUNT_BASE64 AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY JWT_SIGNING_SECRET
+		S3_BACKUP_ENDPOINT S3_BACKUP_ACCESS_KEY S3_BACKUP_SECRET_KEY S3_BACKUP_BUCKET S3_BACKUP_KEY_PREFIX
+		SLACK_WEBHOOK_URL APP_URL AUTH_INTERNAL_API_URL SESSION_ENCRYPTION_KEY
+		OIDC_ISSUER_URL OIDC_ISSUER_INTERNAL_URL OIDC_CLIENT_ID OIDC_CLIENT_SECRET OIDC_ACCOUNT_URL OIDC_ROLE_CLAIM
+		NEW_ACCOUNT_LINK_COMMENT_WINDOW_MINUTES DEFAULT_QUEUE_TASK_PRIORITY FORCE_BASE_PUBPUB
+	"
+	[pubstash]="
+		$EVERY_SERVICE
+		AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY ACCESS_KEY CONVERT_BODY_LIMIT PAGE_TIMEOUT_MS
+	"
+)
 
 # --- stdin: the registry token, then the values, all of it before anything else runs
 IFS= read -r REGISTRY_TOKEN || {
@@ -80,19 +122,43 @@ if [[ "${#NAMES[@]}" == 0 ]]; then
 fi
 # Nothing after this reads the job's stdin.
 exec </dev/null
-echo "values for the app: ${NAMES[*]}"
+echo "values from kf: ${NAMES[*]}"
+
+# Does a service get this value?
+declare -A LISTED=()
+for k in $NOT_APP; do LISTED["not-app:$k"]=1; done
+for svc in "${!SERVICE_KEYS[@]}"; do
+	for k in ${SERVICE_KEYS[$svc]}; do LISTED["$svc:$k"]=1; done
+done
+service_gets() {
+	local svc="$1" key="$2"
+	if [[ "$svc" == app ]]; then
+		[[ -z "${LISTED[not-app:$key]+set}" ]]
+	else
+		[[ -n "${LISTED[$svc:$key]+set}" ]]
+	fi
+}
 
 # The second compose file: names only, quoted so YAML reads each as a string.
 names_yaml() {
-	local svc k list=""
-	for k in "${NAMES[@]}"; do list+="\"$k\", "; done
-	list="[${list%, }]"
+	local svc k list
 	echo "services:"
 	for svc in "${APP_SERVICES[@]}"; do
+		list=""
+		for k in "${NAMES[@]}"; do
+			if service_gets "$svc" "$k"; then list+="\"$k\", "; fi
+		done
 		echo "  ${svc}:"
-		echo "    environment: ${list}"
+		echo "    environment: [${list%, }]"
 	done
 }
+for svc in "${APP_SERVICES[@]}"; do
+	gets=""
+	for k in "${NAMES[@]}"; do
+		if service_gets "$svc" "$k"; then gets+=" $k"; fi
+	done
+	echo "values for ${svc}:${gets}"
+done
 
 # --- the checkout: stack.yml and the Caddyfile at the commit being deployed
 APP_DIR="${APP_ROOT:-/srv}/${REPO##*/}"

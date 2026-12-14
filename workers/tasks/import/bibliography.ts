@@ -29,7 +29,10 @@ const extractCitationsUsingPandoc = (bibliographyTmpPath, docx = false) => {
 	if (docx) {
 		pandocOptions.push('-f', 'docx+citations');
 	}
-	const proc = spawnSync('pandoc', pandocOptions);
+	const proc = spawnSync('pandoc', ['+RTS', '-M1g', '-RTS', ...pandocOptions], {
+		timeout: 60 * 1000,
+		killSignal: 'SIGKILL',
+	});
 	const output = proc.stdout.toString();
 	const cslJson = JSON.parse(output);
 	return Object.fromEntries(

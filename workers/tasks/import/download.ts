@@ -16,7 +16,10 @@ export const downloadAndConvertFiles = async (
 	return Promise.all(
 		sourceFiles.map(async (sourceFile) => {
 			const { assetKey, clientPath } = sourceFile;
-			const tmpPath = path.join(tmpDirectoryPath, clientPath);
+			const tmpPath = path.resolve(tmpDirectoryPath, clientPath);
+			if (!tmpPath.startsWith(path.resolve(tmpDirectoryPath) + path.sep)) {
+				throw new Error(`Invalid file path: ${clientPath}`);
+			}
 			await ensureDir(path.dirname(tmpPath));
 			await downloadFileFromAssetStore(assetKey, tmpPath);
 			const convertedTmpPath = await convertFileTypeIfNecessary(tmpPath);

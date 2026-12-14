@@ -28,6 +28,7 @@ const createPandocArgs = (
 ) => {
 	const shouldExtractMedia = ['odt', 'docx+citations', 'epub'].includes(pandocFormat);
 	return [
+		['--sandbox'],
 		dataRoot && [`--data-dir=${dataRoot}`],
 		['-f', pandocFormat],
 		['-t', 'json'],

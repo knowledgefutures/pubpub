@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from 'child_process';
 import Cite from 'citation-js';
+import fs from 'fs';
 import path from 'path';
 
 import { getTmpFileForExtension } from '../export/util';
@@ -24,7 +25,7 @@ export const extractRefBlocks = (pandocAst) => {
 };
 
 const extractCitationsUsingPandoc = (bibliographyTmpPath, docx = false) => {
-	const pandocOptions = [bibliographyTmpPath, '-t', 'csljson'];
+	const pandocOptions = ['--sandbox', bibliographyTmpPath, '-t', 'csljson'];
 	if (docx) {
 		pandocOptions.push('-f', 'docx+citations');
 	}
@@ -40,9 +41,13 @@ const extractCitationsUsingPandoc = (bibliographyTmpPath, docx = false) => {
 };
 
 const getBibPathFromXslTransform = async (documentTmpPath) => {
+	if (/<!ENTITY/i.test(fs.readFileSync(documentTmpPath, 'utf8'))) {
+		throw new Error('XML entity declarations are not supported');
+	}
 	const { path: bibFilePath } = await getTmpFileForExtension('bib');
 	execFileSync('xsltproc', [
 		'--novalid',
+		'--nonet',
 		'-o',
 		bibFilePath,
 		jatsToBibTransformerPath,

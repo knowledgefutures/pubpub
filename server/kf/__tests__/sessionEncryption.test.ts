@@ -55,12 +55,11 @@ describe('session payload encryption', () => {
 		expect(() => decryptWith(token, legacyKey)).toThrow();
 	});
 
-	it('still decrypts a value encrypted under the key derived from the client secret', () => {
+	it('rejects a value encrypted under the key derived from the client secret', () => {
 		vi.stubEnv('SESSION_ENCRYPTION_KEY', '');
 		const legacyToken = encryptPayload({ v: 'verifier', h: 'host', r: '/' });
 		vi.stubEnv('SESSION_ENCRYPTION_KEY', SESSION_KEY);
-		expect(decryptPayload(legacyToken)).toEqual({ v: 'verifier', h: 'host', r: '/' });
-		expect(decryptPayloadWithKeyInfo(legacyToken)?.needsReencrypt).toBe(true);
+		expect(decryptPayload(legacyToken)).toBeNull();
 	});
 
 	it('behaves as before when SESSION_ENCRYPTION_KEY is unset', () => {
@@ -116,36 +115,6 @@ describe('stored refresh token', () => {
 
 	beforeEach(() => {
 		vi.mocked(introspectRefreshToken).mockResolvedValue({ active: true, sid: 'kf-session' });
-	});
-
-	it('is re-encrypted under SESSION_ENCRYPTION_KEY on its next check', async () => {
-		vi.stubEnv('SESSION_ENCRYPTION_KEY', '');
-		const legacyToken = encryptPayload({ t: 'refresh-token' });
-		vi.stubEnv('SESSION_ENCRYPTION_KEY', SESSION_KEY);
-		const { req, session } = fakeSession(legacyToken);
-
-		expect(await checkKfSession(req, {} as any)).toBe(true);
-
-		expect(introspectRefreshToken).toHaveBeenCalledWith('refresh-token');
-		expect(session.kfRefreshToken).not.toBe(legacyToken);
-		expect(decryptWith(session.kfRefreshToken, sessionKeyBytes)).toEqual({
-			t: 'refresh-token',
-		});
-		expect(session.save).toHaveBeenCalled();
-	});
-
-	it('is re-encrypted even when the check fails transiently', async () => {
-		vi.mocked(introspectRefreshToken).mockRejectedValue(new Error('timeout'));
-		vi.stubEnv('SESSION_ENCRYPTION_KEY', '');
-		const legacyToken = encryptPayload({ t: 'refresh-token' });
-		vi.stubEnv('SESSION_ENCRYPTION_KEY', SESSION_KEY);
-		const { req, session } = fakeSession(legacyToken);
-
-		expect(await checkKfSession(req, {} as any)).toBe(true);
-		expect(decryptWith(session.kfRefreshToken, sessionKeyBytes)).toEqual({
-			t: 'refresh-token',
-		});
-		expect(session.save).toHaveBeenCalled();
 	});
 
 	it('is left alone when already under SESSION_ENCRYPTION_KEY', async () => {

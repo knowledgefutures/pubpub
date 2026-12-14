@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { type Env, envSchema } from './envSchema';
+import { isListedService, serviceEnv } from './serviceEnv';
 
 type EnvKey = keyof Env;
 type RawEnvSnapshot = Partial<Record<EnvKey, string | undefined>>;
@@ -9,9 +10,33 @@ export type { Env } from './envSchema';
 
 export { envSchema } from './envSchema';
 
+// A service other than the app is given only the values listed for it in
+// serviceEnv.ts, so the required ones it is not given are left out of its check.
+const service = process.env.PUBPUB_SERVICE;
+if (service && service !== 'app' && !isListedService(service)) {
+	throw new Error(`PUBPUB_SERVICE names no service: ${service}`);
+}
+const given = service && service !== 'app' ? new Set<string>(serviceEnv[service]) : null;
+const withheldKeys = new Set<string>();
+
+function schemaForService() {
+	withheldKeys.clear();
+	if (!given) {
+		return envSchema;
+	}
+	const relaxed: Record<string, z.ZodTypeAny> = {};
+	for (const [key, field] of Object.entries(envSchema.shape)) {
+		if (!given.has(key) && process.env[key] === undefined && !field.isOptional()) {
+			relaxed[key] = field.optional();
+			withheldKeys.add(key);
+		}
+	}
+	return envSchema.extend(relaxed);
+}
+
 function parseEnv() {
 	try {
-		return envSchema.parse(process.env);
+		return schemaForService().parse(process.env) as Env;
 	} catch (e) {
 		if (e instanceof z.ZodError) {
 			console.error('Invalid environment variables:');
@@ -83,7 +108,13 @@ export const env: Env = new Proxy({} as Env, {
 			return undefined;
 		}
 
-		return getParsedEnv()[property as EnvKey];
+		const parsedEnv = getParsedEnv();
+		if (withheldKeys.has(property)) {
+			throw new Error(
+				`${property} is not given to the ${service} service. Add it to that service's list in server/serviceEnv.ts.`,
+			);
+		}
+		return parsedEnv[property as EnvKey];
 	},
 	set: (_, property, value) => {
 		if (typeof property !== 'string' || !envKeySet.has(property)) {

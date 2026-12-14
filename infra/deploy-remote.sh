@@ -10,9 +10,10 @@
 #
 # The values stay in this shell's memory; nothing here writes them to a file.
 # Docker gets them as the environment of `docker stack deploy`: a second
-# compose file, made here and piped in on docker's stdin, lists every key's
-# name, with no value, for each service that used to read infra/.env, and the
-# docker CLI fills each from its own environment. stack.yml comes after it, so
+# compose file, made here and piped in on docker's stdin, lists for each
+# service the names of the values it gets (service-env.txt, see below), with
+# no value, and the docker CLI fills each from its own environment. stack.yml
+# comes after it, so
 # a value stack.yml sets (NODE_ENV, PORT, CLOUDAMQP_URL…) still wins, as it
 # did over the env_file. Swarm then keeps the values in each service's spec,
 # which is how it passes environment to a container: `docker service inspect`
@@ -26,9 +27,32 @@ BRANCH="${4:-main}"
 SWARM_ADDR="${5:-}"
 
 STACK_NAME=pubpub
-# The services that read infra/.env before. The proxy (Caddy) never used any
-# of it, so it no longer gets the app's values.
+# The services that get values. The proxy (Caddy) gets none.
 APP_SERVICES=(app worker cron pubstash)
+
+# Which values each service gets, read from service-env.txt once the commit
+# being deployed is checked out. That file is made from server/serviceEnv.ts:
+# the app gets every value except its not-app names, and the others get only
+# the names listed for them.
+declare -A LISTED=()
+load_service_env() {
+	local svc key
+	[[ -f service-env.txt ]] || {
+		echo "this commit has no infra/service-env.txt; nothing deployed" >&2
+		exit 1
+	}
+	while read -r svc key; do
+		[[ -z "$svc" || "$svc" == \#* ]] && continue
+		LISTED["$svc"]=1
+		LISTED["$svc:$key"]=1
+	done <service-env.txt
+	for svc in "${APP_SERVICES[@]}"; do
+		[[ "$svc" == app || -n "${LISTED[$svc]+set}" ]] || {
+			echo "service-env.txt lists nothing for $svc; nothing deployed" >&2
+			exit 1
+		}
+	done
+}
 
 # --- stdin: the registry token, then the values, all of it before anything else runs
 IFS= read -r REGISTRY_TOKEN || {
@@ -80,20 +104,31 @@ if [[ "${#NAMES[@]}" == 0 ]]; then
 fi
 # Nothing after this reads the job's stdin.
 exec </dev/null
-echo "values for the app: ${NAMES[*]}"
+echo "values from kf: ${NAMES[*]}"
+
+# Does a service get this value?
+service_gets() {
+	local svc="$1" key="$2"
+	if [[ "$svc" == app ]]; then
+		[[ -z "${LISTED[not-app:$key]+set}" ]]
+	else
+		[[ -n "${LISTED[$svc:$key]+set}" ]]
+	fi
+}
 
 # The second compose file: names only, quoted so YAML reads each as a string.
 names_yaml() {
-	local svc k list=""
-	for k in "${NAMES[@]}"; do list+="\"$k\", "; done
-	list="[${list%, }]"
+	local svc k list
 	echo "services:"
 	for svc in "${APP_SERVICES[@]}"; do
+		list=""
+		for k in "${NAMES[@]}"; do
+			if service_gets "$svc" "$k"; then list+="\"$k\", "; fi
+		done
 		echo "  ${svc}:"
-		echo "    environment: ${list}"
+		echo "    environment: [${list%, }]"
 	done
 }
-
 # --- the checkout: stack.yml and the Caddyfile at the commit being deployed
 APP_DIR="${APP_ROOT:-/srv}/${REPO##*/}"
 REPO_SSH="git@github.com:${REPO}.git"
@@ -120,6 +155,15 @@ cd infra
 # The plaintext .env earlier deploys decrypted here with the server's age key.
 # Nothing reads it now.
 rm -f .env
+
+load_service_env
+for svc in "${APP_SERVICES[@]}"; do
+	gets=""
+	for k in "${NAMES[@]}"; do
+		if service_gets "$svc" "$k"; then gets+=" $k"; fi
+	done
+	echo "values for ${svc}:${gets}"
+done
 
 # --- swarm, registry, image
 # one-time / idempotent

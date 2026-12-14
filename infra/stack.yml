@@ -25,10 +25,12 @@ services:
         image: ghcr.io/knowledgefutures/pubpub:${IMAGE_TAG}
         environment:
             NODE_ENV: production
+            PUBPUB_SERVICE: app
             PORT: '3000'
             APP_COMMIT: '${APP_COMMIT:-}'
             # Reuse the existing env var name, but point it at the in-swarm broker:
             CLOUDAMQP_URL: 'amqp://appuser:apppassword@rabbitmq:5672/appvhost'
+        cap_drop: [ALL]
         networks: [appnet]
         depends_on: [db] # note: ignored by swarm, fix later?
         healthcheck:
@@ -59,9 +61,11 @@ services:
         image: ghcr.io/knowledgefutures/pubpub:${IMAGE_TAG}
         environment:
             NODE_ENV: production
+            PUBPUB_SERVICE: worker
             APP_COMMIT: '${APP_COMMIT:-}'
             CLOUDAMQP_URL: 'amqp://appuser:apppassword@rabbitmq:5672/appvhost'
         command: ['pnpm', 'run', 'workers-prod']
+        cap_drop: [ALL]
         networks: [appnet]
         deploy:
             replicas: 2
@@ -127,9 +131,11 @@ services:
         image: ghcr.io/knowledgefutures/pubpub:${IMAGE_TAG}
         environment:
             NODE_ENV: production
+            PUBPUB_SERVICE: cron
             APP_COMMIT: '${APP_COMMIT:-}'
             CLOUDAMQP_URL: 'amqp://appuser:apppassword@rabbitmq:5672/appvhost'
         command: ['pnpm', 'run', 'cron']
+        cap_drop: [ALL]
         networks: [appnet]
         deploy:
             replicas: 1
@@ -148,11 +154,13 @@ services:
         image: ghcr.io/knowledgefutures/pubpub:${IMAGE_TAG}
         environment:
             NODE_ENV: production
+            PUBPUB_SERVICE: pubstash
             PORT: '8080'
             MAX_CONCURRENCY: '4'
             CHROMIUM_PATH: '/usr/bin/chromium'
             CLOUDAMQP_URL: 'amqp://appuser:apppassword@rabbitmq:5672/appvhost'
         command: ['pnpm', 'run', 'pubstash-prod']
+        cap_drop: [ALL]
         networks: [appnet]
         healthcheck:
             test:

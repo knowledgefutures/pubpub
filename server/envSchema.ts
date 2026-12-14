@@ -87,8 +87,21 @@ export const envSchema = z.object({
 	AWS_SECRET_ACCESS_KEY: z.string().min(1).describe('AWS secret key for S3 uploads'),
 
 	// ── Backup ─────────────────────────────────────────────────────────
-	AWS_BACKUP_ACCESS_KEY_ID: z.string().describe('AWS access key for backup operations'),
-	AWS_BACKUP_SECRET_ACCESS_KEY: z.string().describe('AWS secret key for backup operations'),
+	AWS_BACKUP_ACCESS_KEY_ID: z
+		.string()
+		.optional()
+		.describe('AWS access key for backup operations'),
+	AWS_BACKUP_SECRET_ACCESS_KEY: z
+		.string()
+		.optional()
+		.describe('AWS secret key for backup operations'),
+
+	// ── Archive ────────────────────────────────────────────────────────
+	AWS_ARCHIVE_ACCESS_KEY_ID: z.string().optional().describe('AWS access key for archive storage'),
+	AWS_ARCHIVE_SECRET_ACCESS_KEY: z
+		.string()
+		.optional()
+		.describe('AWS secret key for archive storage'),
 
 	// ── S3 Backup, again? ───────────────────────────────────────────────
 	S3_BACKUP_ENDPOINT: z.string().optional().describe('S3-compatible endpoint for backups'),
@@ -152,7 +165,7 @@ export const envSchema = z.object({
 	SLACK_WEBHOOK_URL: z.string().describe('Slack incoming webhook URL for notifications'),
 
 	// ── Observability ───────────────────────────────────────────────────
-	SENTRY_AUTH_TOKEN: z.string().describe('Sentry auth token (build-time only)'),
+	SENTRY_AUTH_TOKEN: z.string().optional().describe('Sentry auth token (build-time only)'),
 	SENTRY_ORG: z.string().describe('Sentry organization slug'),
 	KF_WHISTLE_URL: z
 		.string()

@@ -13,7 +13,6 @@ import {
 	fetchCollectionAnalytics,
 	fetchCommunityAnalytics,
 	fetchPubAnalytics,
-	testCloudflareConnection,
 } from 'server/utils/cloudflareAnalytics';
 import { ForbiddenError, handleErrors } from 'server/utils/errors';
 import { getInitialData } from 'server/utils/initData';
@@ -111,18 +110,6 @@ async function resolveCloudflareHostname(communityId: string): Promise<string> {
 	}
 	return `${subdomain}.pubpub.org`;
 }
-
-/**
- * GET /api/impact2/test
- *
- * Quick diagnostic to verify Cloudflare env vars are set and working.
- * Returns JSON with { ok, error?, zoneTag?, tokenPrefix? }.
- */
-router.get('/api/impact2/test', async (_req, res) => {
-	const result = await testCloudflareConnection();
-	const status = result.ok ? 200 : 503;
-	return res.status(status).json(result);
-});
 
 /**
  * GET /api/impact2/debug

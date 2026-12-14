@@ -5,7 +5,7 @@ export const getWorkerTask = ({ workerTaskId }) => {
 		where: {
 			id: workerTaskId,
 		},
-		attributes: ['id', 'isProcessing', 'error', 'output'],
+		attributes: ['id', 'type', 'isProcessing', 'error', 'output'],
 	});
 };
 

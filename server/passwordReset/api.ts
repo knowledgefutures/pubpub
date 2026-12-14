@@ -32,9 +32,8 @@ router.post(
 router.put(
 	'/api/password-reset',
 	wrap(async (req, res) => {
-		const user = req.user || {};
 		try {
-			await updatePasswordReset(req.body, user as User);
+			await updatePasswordReset(req.body);
 			return res.status(200).json('success');
 		} catch (err: any) {
 			console.error('Error in putPasswordReset: ', err);

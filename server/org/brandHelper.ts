@@ -1,5 +1,7 @@
 import cheerio from 'cheerio';
 
+import { fetchPublicUrl } from 'server/utils/publicFetch';
+
 type BrandAsset = {
 	label: string;
 	url: string;
@@ -19,12 +21,11 @@ const fetchPage = async (url: string): Promise<string | null> => {
 	try {
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-		const res = await fetch(url, {
+		const res = await fetchPublicUrl(url, {
 			headers: {
 				'User-Agent': 'Mozilla/5.0 (compatible; PubPub/7.0; +https://pubpub.org)',
 				Accept: 'text/html,application/xhtml+xml',
 			},
-			redirect: 'follow',
 			signal: controller.signal,
 		});
 		clearTimeout(timer);
@@ -41,9 +42,8 @@ const fetchCss = async (url: string): Promise<string | null> => {
 	try {
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-		const res = await fetch(url, {
+		const res = await fetchPublicUrl(url, {
 			headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PubPub/7.0; +https://pubpub.org)' },
-			redirect: 'follow',
 			signal: controller.signal,
 		});
 		clearTimeout(timer);

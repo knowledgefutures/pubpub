@@ -2,6 +2,7 @@ import { initServer } from '@ts-rest/express';
 import { Op } from 'sequelize';
 
 import { User, WorkerTask } from 'server/models';
+import { newExportKey } from 'server/privateExport/storage';
 import { authenticate } from 'server/utils/authenticate';
 import { logout } from 'server/utils/logout';
 import { addWorkerTask } from 'server/utils/workers';
@@ -120,7 +121,7 @@ export const accountServer = s.router(contract.account, {
 			};
 		}
 
-		const key = `exports/account/${userId}/${Date.now()}`;
+		const key = newExportKey('account', userId);
 
 		const workerTask = await addWorkerTask({
 			type: 'accountExport',

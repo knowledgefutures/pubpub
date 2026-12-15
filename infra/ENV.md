@@ -31,6 +31,7 @@ All environment variables used by PubPub, with types, defaults, and descriptions
 | `FIREBASE_TEST_DB_URL` | string | No | — | Firebase Realtime Database URL for test env |
 | `AWS_ACCESS_KEY_ID` | string | **Yes** | — | AWS access key for S3 uploads |
 | `AWS_SECRET_ACCESS_KEY` | string | **Yes** | — | AWS secret key for S3 uploads |
+| `PRIVATE_EXPORTS_BUCKET` | string | No | — | Private S3 bucket (us-east-1) for account and community exports |
 | `AWS_BACKUP_ACCESS_KEY_ID` | string | No | — | AWS access key for backup operations |
 | `AWS_BACKUP_SECRET_ACCESS_KEY` | string | No | — | AWS secret key for backup operations |
 | `S3_BACKUP_ENDPOINT` | string | No | — | S3-compatible endpoint for backups |

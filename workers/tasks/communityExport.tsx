@@ -34,10 +34,11 @@ import {
 	sequelize,
 	User,
 } from 'server/models';
+import { storeExport } from 'server/privateExport/storage';
 import { sendCommunityExportReadyEmail } from 'server/utils/email';
+import { mainSiteHost } from 'server/utils/email/baseUrl';
 import { getPubDraftDoc } from 'server/utils/firebaseAdmin';
 import { buildPubOptions } from 'server/utils/queryHelpers';
-import { exportsClient } from 'server/utils/s3';
 import { updateWorkerTask } from 'server/workerTask/queries';
 import { communityUrl } from 'utils/canonicalUrls';
 import ensureUserForAttribution from 'utils/ensureUserForAttribution';
@@ -875,8 +876,12 @@ export const communityExportTask = async ({
 
 	console.log(`[communityExport] communityExportTask: data fetched, ${pubs.length} pubs`);
 
-	// Capture title before communityData is nulled during streaming
+	// Capture title and URL before communityData is nulled during streaming
 	const communityTitle = communityData.community?.title ?? 'your community';
+	const { subdomain, domain } = communityData.community;
+	const communityOrigin = subdomain
+		? communityUrl({ subdomain, domain })
+		: `https://${mainSiteHost()}`;
 
 	console.log(`Found ${pubs.length} pubs`);
 
@@ -925,23 +930,17 @@ export const communityExportTask = async ({
 	const communityArchiveStream = new PassThrough();
 	archiveStream.pipe(communityArchiveStream);
 
-	// Upload to S3 (private — no public-read ACL)
-	const s3Key = `${key}.zip`;
-	try {
-		await exportsClient.uploadFileSplit(s3Key, communityArchiveStream, {
-			queueSize: 10,
-		});
-	} catch (e) {
+	const { link, emailLink } = await storeExport({
+		key,
+		body: communityArchiveStream,
+		workerTaskId,
+		origin: communityOrigin,
+	}).catch((e) => {
 		console.error(`Something went wrong while uploading:`, e);
 		throw e;
-	}
+	});
 
-	console.log(`[communityExport] Uploaded archive to ${s3Key}`);
-
-	// Generate a presigned URL (7-day expiry, rewritten to assets.pubpub.org)
-	console.log('[communityExport] Generating presigned URL');
-	const downloadUrl = await exportsClient.getPresignedUrl(s3Key);
-	console.log('[communityExport] Presigned URL generated');
+	console.log(`[communityExport] Uploaded archive for community ${communityId}`);
 
 	// set final result in worker task (replacing progress info)
 	if (workerTaskId) {
@@ -949,7 +948,7 @@ export const communityExportTask = async ({
 			await updateWorkerTask({
 				id: workerTaskId,
 				body: {
-					output: downloadUrl,
+					output: link,
 				},
 			});
 			console.log('Updated worker task with final download URL');
@@ -964,7 +963,7 @@ export const communityExportTask = async ({
 			await sendCommunityExportReadyEmail({
 				toEmail: requestedByEmail,
 				communityTitle,
-				downloadUrl,
+				downloadUrl: emailLink,
 			});
 		} catch (emailError) {
 			console.error(`[communityExport] Failed to send export-ready email:`, emailError);
@@ -975,5 +974,5 @@ export const communityExportTask = async ({
 	const endTime = performance.now();
 	console.log(`Time taken to archive: ${endTime - startTime} milliseconds`);
 
-	return downloadUrl;
+	return link;
 };

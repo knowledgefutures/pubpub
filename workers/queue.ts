@@ -11,6 +11,7 @@ import { failPushLogForWorkerTask } from 'server/underlayPushLog/queries';
 import { expect } from 'utils/assert';
 import { createCachePurgeDebouncer } from 'utils/caching/createCachePurgeDebouncer';
 import { getAppCommit, isProd } from 'utils/environment';
+import { scrubbedReportOptions } from 'utils/scrubErrorReport';
 import { sentryDsn } from 'utils/sentryDsn';
 import { TaskPriority, taskQueueName } from 'utils/workers';
 
@@ -34,7 +35,7 @@ if (env.NODE_ENV === 'production') {
 		environment: isProd() ? 'prod' : 'dev',
 		release: getAppCommit(),
 		tracesSampleRate: 1,
-		integrations: [new Sentry.Integrations.Postgres()],
+		...scrubbedReportOptions([new Sentry.Integrations.Postgres()]),
 	});
 }
 

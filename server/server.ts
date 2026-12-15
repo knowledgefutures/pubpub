@@ -8,6 +8,7 @@ import noSlash from 'no-slash';
 import passport from 'passport';
 import path from 'path';
 
+import { scrubbedReportOptions } from 'utils/scrubErrorReport';
 import { sentryDsn } from 'utils/sentryDsn';
 
 import { env } from './env';
@@ -97,11 +98,11 @@ if (env.NODE_ENV === 'production') {
 		environment: isProd() ? 'prod' : 'dev',
 		release: getAppCommit(),
 		tracesSampleRate: 0.05,
-		integrations: [
+		...scrubbedReportOptions([
 			new Sentry.Integrations.Http({ tracing: true }),
 			new Sentry.Integrations.Postgres(),
 			new Sentry.Integrations.Express({ app }),
-		],
+		]),
 	});
 	// The Sentry request handler must be the first middleware on the app
 	appRouter.use(Sentry.Handlers.requestHandler({ user: ['id', 'slug'] }));

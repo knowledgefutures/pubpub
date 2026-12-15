@@ -18,8 +18,12 @@ import Dropzone from 'react-dropzone';
 import { useKeyPressEvent } from 'react-use';
 
 import { apiFetch } from 'client/utils/apiFetch';
+import { isImportExportUnavailableError } from 'client/utils/importExportPause';
 import { pingTask } from 'client/utils/pingTask';
 import { importDocJson } from 'components/Editor';
+import ImportExportPausedNotice, {
+	useIsImportExportPaused,
+} from 'components/ImportExportPausedNotice/ImportExportPausedNotice';
 import { MenuConfigProvider } from 'components/Menu';
 import { bibliographyFormats, extensionToPandocFormat } from 'utils/import/formats';
 
@@ -74,12 +78,15 @@ const FileImportDialog = ({
 	const [isNerdModeShown, setIsNerdModeShown] = useState(false);
 	const [lastImportedFilesFingerprint, setLastImportedFilesFingerprint] = useState('');
 	const [metadataUpdater, setMetadataUpdater] = useState(null);
+	const [wasRefusedAsUnavailable, setWasRefusedAsUnavailable] = useState(false);
+	const isPaused = useIsImportExportPaused() || wasRefusedAsUnavailable;
 
 	const importedFilesMatchCurrentFiles =
 		!!importResult &&
 		lastImportedFilesFingerprint === getFingerprintOfImportedFiles(currentFiles);
 
-	const isImportDisabled = !hasDocumentToImport || incompleteUploads.length > 0 || isImporting;
+	const isImportDisabled =
+		isPaused || !hasDocumentToImport || incompleteUploads.length > 0 || isImporting;
 	// @ts-expect-error ts-migrate(2339) FIXME: Property 'doc' does not exist on type '{}'.
 	const { doc, warnings = [], pandocErrorOutput, error, proposedMetadata } = importResult;
 	const hasProposedMetadata = proposedMetadata && Object.keys(proposedMetadata).length > 0;
@@ -122,9 +129,14 @@ const FileImportDialog = ({
 				setImportResult(result);
 				setLastImportedFilesFingerprint(getFingerprintOfImportedFiles(currentFiles));
 			})
-			.catch((err) =>
-				setImportResult({ error: { message: err.toString(), stack: err.stack } }),
-			);
+			.catch((err) => {
+				setIsImporting(false);
+				if (isImportExportUnavailableError(err)) {
+					setWasRefusedAsUnavailable(true);
+					return;
+				}
+				setImportResult({ error: { message: err.toString(), stack: err.stack } });
+			});
 	};
 
 	const renderContentInDropzone = (fn) => {
@@ -439,10 +451,16 @@ const FileImportDialog = ({
 			<MenuConfigProvider config={{ usePortal: false }}>
 				<div className={Classes.DRAWER_BODY}>
 					<div className={Classes.DIALOG_BODY}>
-						{!hasProposedMetadata && renderDropArea()}
-						{!isImporting && renderImportMessage()}
-						{!hasProposedMetadata && renderFileListing()}
-						{hasProposedMetadata && renderMetadataEditor()}
+						{isPaused ? (
+							<ImportExportPausedNotice />
+						) : (
+							<>
+								{!hasProposedMetadata && renderDropArea()}
+								{!isImporting && renderImportMessage()}
+								{!hasProposedMetadata && renderFileListing()}
+								{hasProposedMetadata && renderMetadataEditor()}
+							</>
+						)}
 					</div>
 				</div>
 				{renderFooter()}

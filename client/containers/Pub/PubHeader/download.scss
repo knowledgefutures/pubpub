@@ -9,4 +9,8 @@ $bp: vendor.$bp-namespace;
 	.#{$bp}-menu-item-label {
 		min-width: 20px;
 	}
+	.paused-notice {
+		max-width: 280px;
+		margin: 4px 0 8px;
+	}
 }

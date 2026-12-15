@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { AnchorButton, Classes } from '@blueprintjs/core';
 
 import { viewIsEmpty } from 'components/Editor';
+import { useIsImportExportPaused } from 'components/ImportExportPausedNotice/ImportExportPausedNotice';
 
 import FileImportDialog from './FileImportDialog';
 
@@ -26,6 +27,7 @@ const PubFileImport = (props: Props) => {
 	const [dialogKey, setDialogKey] = useState(Date.now());
 	const [isVisible, setIsVisible] = useState(false);
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
+	const isPaused = useIsImportExportPaused();
 	const state = view && view.state;
 
 	useEffect(() => {
@@ -50,7 +52,11 @@ const PubFileImport = (props: Props) => {
 						text={
 							<div>
 								<div>Import Files</div>
-								<div>.docx, .epub, .html, .md, .odt, .txt, .xml, or .tex</div>
+								<div>
+									{isPaused
+										? 'Temporarily unavailable'
+										: '.docx, .epub, .html, .md, .odt, .txt, .xml, or .tex'}
+								</div>
 							</div>
 						}
 					/>

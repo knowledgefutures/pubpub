@@ -80,6 +80,7 @@ export const getInitialData = async (
 		isDuqDuq: isDuqDuq(),
 		isQubQub: isQubQub(),
 		appCommit: getAppCommit(),
+		isImportExportPaused: env.IMPORT_EXPORT_PAUSED,
 	};
 
 	/* If basePubPub - return fixed data */

@@ -6,7 +6,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Classes, Icon, Spinner, Tooltip } from '@blueprintjs/core';
 
 import { apiFetch } from 'client/utils/apiFetch';
+import { isImportExportUnavailableError } from 'client/utils/importExportPause';
 import { pingTask } from 'client/utils/pingTask';
+import ImportExportPausedNotice, {
+	useIsImportExportPaused,
+} from 'components/ImportExportPausedNotice/ImportExportPausedNotice';
 import { Menu, MenuItem } from 'components/Menu';
 import { useAnalytics } from 'utils/analytics/useAnalytics';
 import { usePageContext } from 'utils/hooks';
@@ -45,6 +49,8 @@ const Download = (props: Props) => {
 	const { downloads = [] } = pubData;
 	const [isLoading, setIsLoading] = useState(false);
 	const [isError, setIsError] = useState(false);
+	const [wasRefusedAsUnavailable, setWasRefusedAsUnavailable] = useState(false);
+	const isPaused = useIsImportExportPaused() || wasRefusedAsUnavailable;
 	const [selectedType, setSelectedType] = useState<null | FormatType>(null);
 	const [selectedKey, setSelectedKey] = useState<null | number>(null);
 	const [downloadUrl, setDownloadUrl] = useState<null | string>(null);
@@ -125,8 +131,12 @@ const Download = (props: Props) => {
 				}
 				return null;
 			})
-			.catch(() => {
-				setIsError(true);
+			.catch((err) => {
+				if (isImportExportUnavailableError(err)) {
+					setWasRefusedAsUnavailable(true);
+				} else {
+					setIsError(true);
+				}
 				setIsLoading(false);
 			});
 	}, [
@@ -198,13 +208,22 @@ const Download = (props: Props) => {
 				<li className={Classes.MENU_HEADER}>
 					<h6 className={Classes.HEADING}>Auto Generated Download</h6>
 				</li>
+				{isPaused && (
+					<li className="paused-notice">
+						<ImportExportPausedNotice />
+					</li>
+				)}
 				{formatTypes.map((type, i) => {
 					const shouldRenderButton = downloadUrl && selectedType?.format === type.format;
+					const needsGenerating = !getMatchingExport(type.format)?.url;
 					return (
 						<MenuItem
 							key={`${i}-${type.format}`}
 							dismissOnClick={false}
-							disabled={isLoading && selectedType?.format !== type.format}
+							disabled={
+								(isPaused && needsGenerating) ||
+								(isLoading && selectedType?.format !== type.format)
+							}
 							rightElement={
 								<span>
 									{isLoading && selectedType?.format === type.format && (

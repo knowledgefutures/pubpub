@@ -176,17 +176,18 @@ export const createPublicFetcher = ({
 		redirectsLeft = 5,
 	) => toResponse((await follow(input, init, ['http:', 'https:'], redirectsLeft)).message);
 
-	/** Downloads a public https file within size and time limits. */
-	const fetchPublicFile = async (
+	/** Downloads a public https file within size and time limits, with its content type. */
+	const downloadPublicFile = async (
 		input: string | URL,
 		{
 			maxBytes,
 			timeoutMs,
 			maxRedirects = 3,
-		}: { maxBytes: number; timeoutMs: number; maxRedirects?: number },
+			headers,
+		}: { maxBytes: number; timeoutMs: number; maxRedirects?: number; headers?: HeadersInit },
 	) => {
 		const signal = AbortSignal.timeout(timeoutMs);
-		const { message } = await follow(input, { signal }, ['https:'], maxRedirects);
+		const { message } = await follow(input, { signal, headers }, ['https:'], maxRedirects);
 		if (message.statusCode !== 200) {
 			message.destroy();
 			throw new BadRequestError(new Error('Download failed'));
@@ -205,8 +206,17 @@ export const createPublicFetcher = ({
 			}
 			chunks.push(chunk);
 		}
-		return Buffer.concat(chunks);
+		return {
+			body: Buffer.concat(chunks),
+			contentType: message.headers['content-type'] ?? null,
+		};
 	};
+
+	/** Downloads a public https file within size and time limits. */
+	const fetchPublicFile = async (
+		input: string | URL,
+		options: { maxBytes: number; timeoutMs: number; maxRedirects?: number },
+	) => (await downloadPublicFile(input, options)).body;
 
 	/** Parses an http(s) URL and checks that every address its host resolves to is allowed. */
 	const assertPublicUrl = async (input: string | URL) => {
@@ -215,7 +225,7 @@ export const createPublicFetcher = ({
 		return url;
 	};
 
-	return { fetchPublicUrl, fetchPublicFile, assertPublicUrl };
+	return { fetchPublicUrl, fetchPublicFile, downloadPublicFile, assertPublicUrl };
 };
 
 export const { fetchPublicUrl, fetchPublicFile, assertPublicUrl } = createPublicFetcher();

@@ -1,12 +1,12 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import http from 'node:http';
 import * as Sentry from '@sentry/node';
 import { type Browser, chromium } from 'playwright-core';
 
 import { sentryDsn } from 'utils/sentryDsn';
 
-import { allowPublicRequestsOnly, PAGEDJS_POLYFILL, withScriptPolicy } from './pageLimits';
+import { launchOptions, newPageContext, PAGEDJS_POLYFILL, withScriptPolicy } from './pageLimits';
 import { type OutlineNode, type PageBoxes, type PdfMeta, postProcessPdf } from './postprocess';
-import { uploadPdfToS3 } from './s3';
 
 // ---------------------------------------------------------------------------
 // Sentry
@@ -77,16 +77,7 @@ const sem = new Semaphore(MAX_CONCURRENCY);
 let browser: Browser;
 
 async function launchBrowser(): Promise<Browser> {
-	return chromium.launch({
-		executablePath: CHROMIUM_PATH,
-		headless: true,
-		args: [
-			'--no-sandbox',
-			'--disable-setuid-sandbox',
-			'--disable-dev-shm-usage', // write shared-memory to /tmp instead of /dev/shm
-			'--disable-gpu',
-		],
-	});
+	return chromium.launch(launchOptions(CHROMIUM_PATH));
 }
 
 // ---------------------------------------------------------------------------
@@ -120,8 +111,7 @@ async function getBrowser(): Promise<Browser> {
 
 async function convertHtmlToPdf(html: string): Promise<Buffer> {
 	const activeBrowser = await getBrowser();
-	const context = await activeBrowser.newContext({ serviceWorkers: 'block' });
-	await allowPublicRequestsOnly(context);
+	const context = await newPageContext(activeBrowser);
 	const page = await context.newPage();
 	page.setDefaultTimeout(PAGE_TIMEOUT_MS);
 	page.setDefaultNavigationTimeout(PAGE_TIMEOUT_MS);
@@ -350,6 +340,12 @@ function readBody(req: http.IncomingMessage, limit: number): Promise<string> {
 	});
 }
 
+const digest = (value: string) => createHash('sha256').update(value).digest();
+
+function isAuthorized(header: string | undefined) {
+	return !ACCESS_KEY || timingSafeEqual(digest(header ?? ''), digest(ACCESS_KEY));
+}
+
 function json(res: http.ServerResponse, status: number, body: unknown) {
 	res.writeHead(status, { 'Content-Type': 'application/json' });
 	res.end(JSON.stringify(body));
@@ -371,7 +367,7 @@ const httpServer = http.createServer(async (req, res) => {
 		// POST /convert?format=pdf
 		if (req.method === 'POST' && req.url?.startsWith('/convert')) {
 			// Auth
-			if (ACCESS_KEY && req.headers.authorization !== ACCESS_KEY) {
+			if (!isAuthorized(req.headers.authorization)) {
 				return json(res, 401, { error: 'Unauthorized' });
 			}
 
@@ -380,14 +376,6 @@ const httpServer = http.createServer(async (req, res) => {
 			if (format !== 'pdf') {
 				return json(res, 400, {
 					error: 'Missing or unsupported query parameter: format',
-				});
-			}
-
-			const communityId = url.searchParams.get('communityId');
-			const pubId = url.searchParams.get('pubId');
-			if (!communityId || !pubId) {
-				return json(res, 400, {
-					error: 'Missing required query parameters: communityId, pubId',
 				});
 			}
 
@@ -412,12 +400,15 @@ const httpServer = http.createServer(async (req, res) => {
 			await sem.acquire();
 			try {
 				const pdfBuffer = await convertHtmlToPdf(html);
-				const pdfUrl = await uploadPdfToS3(pdfBuffer, { communityId, pubId });
 				const duration = ((performance.now() - start) / 1000).toFixed(2);
 				console.info(
 					`[pubstash] convert done  id=${id} duration=${duration}s size=${pdfBuffer.length}`,
 				);
-				return json(res, 200, { url: pdfUrl });
+				res.writeHead(200, {
+					'Content-Type': 'application/pdf',
+					'Content-Length': pdfBuffer.length,
+				});
+				return res.end(pdfBuffer);
 			} finally {
 				sem.release();
 			}

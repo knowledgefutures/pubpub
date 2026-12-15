@@ -27,8 +27,8 @@ BRANCH="${4:-main}"
 SWARM_ADDR="${5:-}"
 
 STACK_NAME=pubpub
-# The services that get values.
-APP_SERVICES=(app worker cron pubstash proxy)
+# The services that get values. Convgate (Caddy) gets none.
+APP_SERVICES=(app worker cron pubstash proxy converter db rabbitmq)
 
 # Which values each service gets, read from service-env.txt once the commit
 # being deployed is checked out. That file is made from server/serviceEnv.ts:
@@ -230,7 +230,23 @@ sync_db_password() (
 		sudo docker exec -i "$db" psql -q -v ON_ERROR_STOP=1 -U "$user" -d postgres >/dev/null
 	echo "db password synced for $user"
 )
+# The broker user's password follows CLOUDAMQP_URL, the same way; rabbitmqctl reads it from stdin.
+sync_rabbitmq_password() (
+	local url="${VALUES[CLOUDAMQP_URL]:-}" userinfo user pw mq
+	[[ -n "$url" ]] || return 0
+	mq="$(sudo docker ps -q -f "name=${STACK_NAME}_rabbitmq" | head -1)"
+	[[ -n "$mq" ]] || return 0
+	userinfo="${url#*://}"
+	userinfo="${userinfo%@*}"
+	user="${userinfo%%:*}"
+	pw="${userinfo#*:}"
+	pw="$(printf '%b' "${pw//%/\\x}")"
+	[[ -n "$user" && -n "$pw" && "$pw" != "$userinfo" ]] || return 0
+	printf '%s\n' "$pw" | sudo docker exec -i "$mq" rabbitmqctl -q change_password "$user" >/dev/null
+	echo "rabbitmq password synced for $user"
+)
 sync_db_password
+sync_rabbitmq_password
 
 deploy_stack
 
@@ -338,6 +354,7 @@ wait_rollout pubpub_app 600
 wait_rollout pubpub_worker 300
 wait_rollout pubpub_pubstash 300
 wait_rollout pubpub_converter 300
+wait_rollout pubpub_convgate 120
 wait_rollout pubpub_cron 300
 
 echo "Deployed ${STACK_NAME} @ ${IMAGE_TAG} (${APP_COMMIT}) to $(hostname)"

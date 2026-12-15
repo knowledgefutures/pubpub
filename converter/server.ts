@@ -1,5 +1,6 @@
 import type { OutputFile } from './operations';
 
+import { createHash, timingSafeEqual } from 'crypto';
 import { promises as fs, openAsBlob } from 'fs';
 import http from 'http';
 import os from 'os';
@@ -181,16 +182,37 @@ const sendResult = async (
 	});
 };
 
+/** Checks a bearer key against the SHA-256 the converter was given; no hash means no check. */
+const accessCheck = (keySha256?: string) => {
+	if (!keySha256) {
+		return () => true;
+	}
+	if (!/^[0-9a-f]{64}$/i.test(keySha256)) {
+		throw new Error('The converter access key hash must be 64 hex characters');
+	}
+	const expected = Buffer.from(keySha256, 'hex');
+	return (req: http.IncomingMessage) => {
+		const match = /^Bearer (\S+)$/.exec(req.headers.authorization ?? '');
+		const actual = createHash('sha256')
+			.update(match?.[1] ?? '')
+			.digest();
+		return !!match && timingSafeEqual(actual, expected);
+	};
+};
+
 export const createConverterServer = ({
 	workRoot = os.tmpdir(),
 	maxConcurrency = 2,
 	maxWaiting = 20,
+	accessKeySha256,
 }: {
 	workRoot?: string;
 	maxConcurrency?: number;
 	maxWaiting?: number;
+	accessKeySha256?: string;
 } = {}) => {
 	const semaphore = new Semaphore(maxConcurrency, maxWaiting);
+	const isAllowed = accessCheck(accessKeySha256);
 
 	const convert = async (req: http.IncomingMessage, res: http.ServerResponse) => {
 		// Wait for a slot before reading the body, so memory stays bounded.
@@ -231,6 +253,11 @@ export const createConverterServer = ({
 				return;
 			}
 			if (req.method === 'POST' && pathname === '/convert') {
+				if (!isAllowed(req)) {
+					sendJson(res, 401, { error: 'unavailable' });
+					req.resume();
+					return;
+				}
 				await convert(req, res);
 				return;
 			}

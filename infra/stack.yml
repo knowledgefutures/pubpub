@@ -154,8 +154,16 @@ services:
             PORT: '8080'
             MAX_CONCURRENCY: '4'
             CHROMIUM_PATH: '/usr/bin/chromium'
-        command: ['pnpm', 'run', 'pubstash-prod']
+            NODE_PATH: './dist/server/client:./dist/server:./dist'
+            HOME: /tmp
+        command: ['node', '--enable-source-maps', 'dist/server/pubstash/server.js']
+        read_only: true
         cap_drop: [ALL]
+        volumes:
+            - type: tmpfs
+              target: /tmp
+              tmpfs:
+                  size: 1073741824
         networks: [stashnet]
         healthcheck:
             test:

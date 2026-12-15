@@ -13,6 +13,7 @@ import { provisionLocalUser } from 'server/kf/provisionLocalUser';
 import { User } from 'server/models';
 import { getSpamTagForUser } from 'server/spamTag/userQueries';
 import { verifyCaptchaPayload } from 'server/utils/captcha';
+import { DisposableEmailError } from 'server/utils/disposableEmail';
 import { assert } from 'utils/assert';
 import { getHashedUserId } from 'utils/caching/getHashedUserId';
 import { isDuqDuq, isProd } from 'utils/environment';
@@ -140,7 +141,15 @@ async function performKfAuthLogin(req: any, res: any): Promise<LoginResult> {
 		return { status: 401, body: 'Login attempt failed' } as const;
 	}
 
-	const user = await provisionLocalUser(payload.userId, { email: req.body.email });
+	let user: Awaited<ReturnType<typeof provisionLocalUser>>;
+	try {
+		user = await provisionLocalUser(payload.userId, { email: req.body.email });
+	} catch (err) {
+		if (err instanceof DisposableEmailError) {
+			return { status: 403, body: err.message } as const;
+		}
+		throw err;
+	}
 
 	try {
 		await establishPubPubSession(req, res, user);

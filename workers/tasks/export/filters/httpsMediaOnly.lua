@@ -1,7 +1,7 @@
--- Keep only media that pandoc would load from an https URL.
+-- Keep only media from an https URL or embedded as an image data URI.
 
 local function is_allowed(src)
-  return src:match('^https://[^/]') ~= nil
+  return src:match('^https://[^/]') ~= nil or src:match('^data:image/[a-z+.-]+;base64,') ~= nil
 end
 
 function Image(el)

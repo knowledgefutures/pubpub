@@ -13,6 +13,8 @@ import {
 	type ConverterRequest,
 	type ConverterResult,
 	converterResultSchemas,
+	type ExportMetadata,
+	type ExportTarget,
 	type FragmentConversion,
 	type ImportMetadata,
 	isConversionErrorCode,
@@ -248,4 +250,50 @@ export const convertFragments = async (
 		});
 	}
 	return results;
+};
+
+/** Exports a pandoc document. Image targets that name a media file are embedded from it. */
+export const convertExport = async ({
+	target,
+	document,
+	references,
+	media,
+	metadata,
+	citationStyle,
+	workDir,
+}: {
+	target: ExportTarget;
+	document: object;
+	references: object[];
+	media: InputFile[];
+	metadata: ExportMetadata;
+	citationStyle: string;
+	workDir: string;
+}) => {
+	const documentPath = path.join(workDir, 'document.json');
+	const referencesPath = path.join(workDir, 'references.json');
+	await fs.writeFile(documentPath, JSON.stringify(document));
+	await fs.writeFile(referencesPath, JSON.stringify(references));
+	const { outputs } = await call(
+		{
+			op: 'export',
+			target,
+			document: 'document.json',
+			references: 'references.json',
+			media: media.map((file) => file.name),
+			metadata,
+			citationStyle,
+		},
+		[
+			{ name: 'document.json', path: documentPath },
+			{ name: 'references.json', path: referencesPath },
+			...media,
+		],
+		6 * 60 * 1000,
+	);
+	const output = outputs[0];
+	if (!output) {
+		throw new ConversionError('conversion_failed');
+	}
+	return Buffer.from(await output.arrayBuffer());
 };

@@ -2,6 +2,8 @@ import { pandocUtils } from '@pubpub/prosemirror-pandoc';
 import { describe, expect, it } from 'vitest';
 
 import { createFragments } from '../fragments';
+// Sets the pandoc API version the rules emit.
+import '../rules';
 
 const html = [
 	'<p>Hello <em>world</em></p>',
@@ -41,6 +43,18 @@ describe('createFragments', () => {
 			pandocUtils.pandocBlocksToHtmlString(blocks),
 		);
 		expect(fragments.inlinesToHtml([])).toEqual('');
+		expect(fragments.inlinesToHtml(inlines)).toContain('<em>an</em>');
+		expect(fragments.inlinesToPlain(inlines)).toBe('an image caption');
+	});
+
+	it('converts what lookups missed when asked', async () => {
+		const fragments = createFragments();
+		expect(fragments.htmlToBlocks('<p>later</p>')).toEqual([]);
+		expect(await fragments.convertMissing()).toBe(true);
+		expect(fragments.htmlToBlocks('<p>later</p>')).toEqual(
+			pandocUtils.htmlStringToPandocBlocks('<p>later</p>'),
+		);
+		expect(await fragments.convertMissing()).toBe(false);
 	});
 
 	it('also converts fragments found inside converted HTML', async () => {

@@ -1,5 +1,4 @@
 import {
-	pandocUtils,
 	RuleSet,
 	setPandocApiVersion,
 	transformers,
@@ -29,14 +28,6 @@ const {
 	pandocTableTransformer,
 	prosemirrorTableTransformer,
 } = transformers;
-
-// Export only: import converts its fragments through resources.fragments.
-const {
-	getPandocDocForHtmlString,
-	htmlStringToPandocBlocks,
-	htmlStringToPandocInline,
-	pandocInlineToPlainString,
-} = pandocUtils;
 
 const rules = new RuleSet(editorSchema);
 
@@ -148,11 +139,11 @@ rules.transform('Code', 'code', {
 			type: 'code',
 		};
 	},
-	fromProsemirrorMark: (_, content) => {
+	fromProsemirrorMark: (_, content, { resources }) => {
 		return {
 			type: 'Code',
 			attr: createAttr(),
-			content: pandocInlineToPlainString(content),
+			content: resources.fragments.inlinesToPlain(content),
 		};
 	},
 });
@@ -256,10 +247,10 @@ rules.toProsemirrorNode('Image', (node, { resources }) => {
 	};
 });
 
-rules.fromProsemirrorNode('image', (node) => {
-	const maybeAltTextDoc = getPandocDocForHtmlString(node.attrs.altText as string);
-	const altTextInlines = maybeAltTextDoc.blocks[0]?.content ?? [];
-	const captionBlocks = htmlStringToPandocBlocks(node.attrs.caption as string);
+rules.fromProsemirrorNode('image', (node, { resources }) => {
+	const altTextBlocks = resources.fragments.htmlToBlocks(node.attrs.altText as string);
+	const altTextInlines = altTextBlocks[0]?.content ?? [];
+	const captionBlocks = resources.fragments.htmlToBlocks(node.attrs.caption as string);
 	const imageOrAltText = isAllowedExportMediaUrl(node.attrs.url)
 		? [
 				{
@@ -308,7 +299,7 @@ rules.transform('Cite', 'citation', {
 		const { id } = resources.note(node.attrs.id);
 		return {
 			type: 'Cite',
-			content: htmlStringToPandocInline(inputHtml),
+			content: resources.fragments.htmlToInlines(inputHtml),
 			citations: [
 				{
 					citationPrefix: [],
@@ -336,8 +327,9 @@ rules.transform('Note', 'footnote', {
 	},
 	fromProsemirrorNode: (node, { resources }) => {
 		const { unstructuredHtml, structuredHtml } = resources.note(node.attrs.id);
-		const unstructuredBlocks = unstructuredHtml && htmlStringToPandocBlocks(unstructuredHtml);
-		const structuredBlocks = structuredHtml && htmlStringToPandocBlocks(structuredHtml);
+		const unstructuredBlocks =
+			unstructuredHtml && resources.fragments.htmlToBlocks(unstructuredHtml);
+		const structuredBlocks = structuredHtml && resources.fragments.htmlToBlocks(structuredHtml);
 		const content = [structuredBlocks, unstructuredBlocks].reduce(
 			(acc, next) => [...acc, ...(next || [])],
 			[],

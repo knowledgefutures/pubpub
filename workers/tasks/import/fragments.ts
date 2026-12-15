@@ -75,15 +75,20 @@ const walk = (node: unknown, visit: (node: any) => void) => {
 	Object.values(record).forEach((child) => walk(child, visit));
 };
 
-/** Fragments the import rules need, converted ahead of time since the rules are synchronous. */
+/** Fragments the rules need, converted ahead of time since the rules are synchronous. */
 export const createFragments = () => {
 	const converted = new Map<string, string | null>();
+	const missing = new Map<string, { conversion: FragmentConversion; input: string }>();
 
 	const lookup = (need: Need) => {
 		if (isEmpty(need)) {
 			return emptyResult(need.kind);
 		}
-		const raw = converted.get(keyFor(need));
+		const key = keyFor(need);
+		const raw = converted.get(key);
+		if (raw === undefined) {
+			missing.set(key, { conversion: conversionFor[need.kind], input: inputFor(need) });
+		}
 		if (raw === undefined || raw === null) {
 			return emptyResult(need.kind);
 		}
@@ -128,8 +133,21 @@ export const createFragments = () => {
 		}
 	};
 
+	/** Converts what lookups asked for and didn't have; false when there was nothing to convert. */
+	const convertMissing = async () => {
+		const entries = [...missing.entries()];
+		missing.clear();
+		if (!entries.length) {
+			return false;
+		}
+		const results = await convertFragments(entries.map(([, item]) => item));
+		entries.forEach(([key], index) => converted.set(key, results[index]));
+		return true;
+	};
+
 	return {
 		prepare,
+		convertMissing,
 		htmlToBlocks: (html: string) => lookup({ kind: 'htmlToBlocks', value: html }) as any[],
 		htmlToInlines: (html: string) => lookup({ kind: 'htmlToInlines', value: html }) as any[],
 		inlinesToHtml: (inlines: any[]) =>

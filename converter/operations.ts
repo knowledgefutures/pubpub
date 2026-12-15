@@ -1,9 +1,12 @@
-import type { ParsedConverterRequest } from './protocol';
+import type { ExportTarget, ParsedConverterRequest } from './protocol';
 
 import { promises as fs } from 'fs';
 import path from 'path';
 
-import { ConversionError, limits, mediaDirectory } from './protocol';
+import { citationStyles } from 'utils/citations';
+import { imageMimeTypes, sniffFileType } from 'utils/fileSignatures';
+
+import { ConversionError, exportEmbedsMedia, limits, mediaDirectory } from './protocol';
 import { runTool, type ToolResult } from './run';
 
 type Request<Op extends ParsedConverterRequest['op']> = Extract<ParsedConverterRequest, { op: Op }>;
@@ -47,8 +50,12 @@ const parseJson = (buffer: Buffer) => {
 	}
 };
 
-const pandoc = (dir: string, args: string[], options: { timeoutMs: number; stdin?: string }) =>
-	runTool('pandoc', ['+RTS', pandocHeap, '-RTS', '--sandbox', ...args], {
+const pandoc = (
+	dir: string,
+	args: string[],
+	{ heap = pandocHeap, ...options }: { timeoutMs: number; stdin?: string; heap?: string },
+) =>
+	runTool('pandoc', ['+RTS', heap, '-RTS', '--sandbox', ...args], {
 		cwd: dir,
 		label: `pandoc ${args.slice(0, 4).join(' ')}`,
 		...options,
@@ -262,6 +269,130 @@ const fragments = async (request: Request<'fragments'>, dir: string): Promise<Op
 	return { result: { results }, files: [] };
 };
 
+// Templates, styles and the filter ship with the app, next to this module in both src and dist.
+const exportAssets = path.join(__dirname, '..', 'workers', 'tasks', 'export');
+const citationAssets = path.join(__dirname, '..', 'server', 'utils', 'citations');
+
+const exportTemplates: Partial<Record<ExportTarget, string>> = {
+	epub: 'default.epub3',
+	markdown: 'default.markdown',
+	plain: 'default.plain',
+	jats_archiving: 'default.jats_archiving',
+	latex: 'default.latex',
+};
+
+const exportExtensions: Record<ExportTarget, string> = {
+	docx: 'docx',
+	epub: 'epub',
+	markdown: 'md',
+	odt: 'odt',
+	plain: 'txt',
+	jats_archiving: 'xml',
+	latex: 'tex',
+	json: 'json',
+};
+
+const exportFlags: Partial<Record<ExportTarget, string>> = {
+	jats_archiving: '+element_citations',
+};
+
+const cslFileFor = (key: string) => {
+	const style = citationStyles.find((candidate) => candidate.key === key);
+	return style?.path ? path.join(citationAssets, style.path) : null;
+};
+
+/** Data URIs for the media sent with the request, keyed by file name. */
+const mediaUris = async (dir: string, names: string[]) => {
+	const uris = new Map<string, string>();
+	let totalBytes = 0;
+	for (const name of names) {
+		// biome-ignore lint/performance/noAwaitInLoops: sizes are summed in order
+		const bytes = await fs.readFile(path.join(dir, name));
+		totalBytes += bytes.length;
+		if (totalBytes > limits.exportMediaBytes) {
+			throw new ConversionError('too_large');
+		}
+		const mime = imageMimeTypes[sniffFileType(bytes)];
+		if (mime) {
+			uris.set(name, `data:${mime};base64,${bytes.toString('base64')}`);
+		}
+	}
+	return uris;
+};
+
+const embedMedia = (node: unknown, uris: Map<string, string>) => {
+	if (Array.isArray(node)) {
+		node.forEach((child) => embedMedia(child, uris));
+		return;
+	}
+	if (!node || typeof node !== 'object') {
+		return;
+	}
+	const record = node as { t?: unknown; c?: unknown };
+	if (record.t === 'Image' && Array.isArray(record.c) && Array.isArray(record.c[2])) {
+		const target = record.c[2] as unknown[];
+		const uri = typeof target[0] === 'string' ? uris.get(target[0]) : undefined;
+		if (uri) {
+			target[0] = uri;
+		}
+	}
+	Object.values(record).forEach((child) => embedMedia(child, uris));
+};
+
+const readReferences = async (dir: string, name: string) => {
+	const references = parseJson(await fs.readFile(path.join(dir, name)));
+	if (
+		!Array.isArray(references) ||
+		references.length > limits.exportReferences ||
+		!references.every((item) => item && typeof item === 'object' && !Array.isArray(item))
+	) {
+		throw new ConversionError('bad_request');
+	}
+	return references;
+};
+
+const exportDocument = async (
+	request: Request<'export'>,
+	dir: string,
+): Promise<OperationResult> => {
+	const { target, metadata, citationStyle, media } = request;
+	const doc = parseJson(await fs.readFile(path.join(dir, request.document)));
+	if (!doc || typeof doc !== 'object' || !Array.isArray(doc.blocks)) {
+		throw new ConversionError('bad_request');
+	}
+	// Metadata comes only from the request.
+	doc.meta = {};
+	if (exportEmbedsMedia(target) && media.length) {
+		embedMedia(doc.blocks, await mediaUris(dir, media));
+	}
+	await fs.writeFile(path.join(dir, 'export.json'), JSON.stringify(doc));
+	const references = request.references ? await readReferences(dir, request.references) : [];
+	await fs.writeFile(path.join(dir, 'export-references.json'), JSON.stringify(references));
+	await fs.writeFile(
+		path.join(dir, 'export-metadata.json'),
+		JSON.stringify({ ...metadata, 'link-citations': true }),
+	);
+	const output = `output.${exportExtensions[target]}`;
+	const template = exportTemplates[target];
+	const csl = cslFileFor(citationStyle);
+	const args = [
+		...['-f', 'json', '-t', `${target}${exportFlags[target] ?? ''}`, '-o', output],
+		...(template ? [`--template=${path.join(exportAssets, 'templates', template)}`] : []),
+		'--metadata-file=export-metadata.json',
+		'--bibliography=export-references.json',
+		...(csl ? [`--csl=${csl}`] : []),
+		'--citeproc',
+		`--lua-filter=${path.join(exportAssets, 'filters', 'httpsMediaOnly.lua')}`,
+		'export.json',
+	];
+	stdoutOf(await pandoc(dir, args, { timeoutMs: 5 * 60 * 1000, heap: '-M2g' }));
+	const outputPath = path.join(dir, output);
+	await fs.stat(outputPath).catch(() => {
+		throw new ConversionError('conversion_failed');
+	});
+	return { result: { file: output }, files: [{ name: output, path: outputPath }] };
+};
+
 export const runOperation = (request: ParsedConverterRequest, dir: string) => {
 	switch (request.op) {
 		case 'document':
@@ -270,6 +401,8 @@ export const runOperation = (request: ParsedConverterRequest, dir: string) => {
 			return bibliography(request, dir);
 		case 'image':
 			return image(request, dir);
+		case 'export':
+			return exportDocument(request, dir);
 		default:
 			return fragments(request, dir);
 	}

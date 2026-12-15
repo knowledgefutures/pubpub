@@ -27,8 +27,8 @@ BRANCH="${4:-main}"
 SWARM_ADDR="${5:-}"
 
 STACK_NAME=pubpub
-# The services that get values. The proxy (Caddy) gets none.
-APP_SERVICES=(app worker cron pubstash)
+# The services that get values.
+APP_SERVICES=(app worker cron pubstash proxy)
 
 # Which values each service gets, read from service-env.txt once the commit
 # being deployed is checked out. That file is made from server/serviceEnv.ts:
@@ -79,7 +79,7 @@ while IFS= read -r line; do
 		exit 1
 	fi
 	# Names the shell, sudo, the dynamic loader or the docker CLI read for their
-	# own behaviour, and the two stack.yml interpolates, are never the app's.
+	# own behaviour, and the two this script sets for stack.yml, are never the app's.
 	case "${key^^}" in
 		DOCKER_* | LD_* | SUDO_* | BASH_* | PATH | HOME | ENV | IFS | SHELLOPTS | PS4 | \
 			HTTP_PROXY | HTTPS_PROXY | ALL_PROXY | NO_PROXY | IMAGE_TAG | APP_COMMIT)

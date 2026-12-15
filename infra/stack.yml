@@ -68,7 +68,7 @@ services:
         cap_drop: [ALL]
         networks: [appnet]
         deploy:
-            replicas: 2
+            replicas: ${WORKER_REPLICAS:-2}
             resources:
                 limits:
                     memory: 2G

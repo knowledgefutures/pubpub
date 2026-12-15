@@ -3,7 +3,7 @@ import path from 'path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { envSchema } from 'server/envSchema';
-import { notApp, outsideSchema, serviceEnv, serviceEnvFile } from 'server/serviceEnv';
+import { deployOnly, notApp, outsideSchema, serviceEnv, serviceEnvFile } from 'server/serviceEnv';
 
 const loadEnv = async () => (await import('server/env')).env;
 
@@ -91,7 +91,8 @@ describe('the lists of values each service gets', () => {
 		}
 	});
 
-	it('keep outsideSchema to names the schema does not have', () => {
+	it('keep outsideSchema and deployOnly to names the schema does not have', () => {
 		expect(outsideSchema.filter((name) => name in envSchema.shape)).toEqual([]);
+		expect(Object.keys(deployOnly).filter((name) => name in envSchema.shape)).toEqual([]);
 	});
 });

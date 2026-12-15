@@ -16,7 +16,7 @@ All environment variables used by PubPub, with types, defaults, and descriptions
 | `PUBPUB_LOCAL_COMMUNITY` | string | No | — | Slug of the community to proxy in local dev (e.g. "stanford-jblp") |
 | `FORCE_BASE_PUBPUB` | boolean | No | `false` | Force the base PubPub site in development/QubQub mode |
 | `PUBPUB_READ_ONLY` | boolean | No | `false` | Enable read-only mode, disabling all mutations |
-| `IMPORT_EXPORT_PAUSED` | boolean | No | `false` | Show a maintenance notice in place of document import and export |
+| `IMPORT_EXPORT_PAUSED` | boolean | No | `false` | Pause document import and export: the UI shows a notice, their routes answer 503, and the worker refuses their tasks |
 | `DISABLE_SSL_REDIRECT` | boolean | No | `false` | Disable automatic HTTP → HTTPS redirect |
 | `DATABASE_URL` | string | **Yes** | — | Primary PostgreSQL connection URL |
 | `DATABASE_READ_REPLICA_1_URL` | string | No | — | PostgreSQL read-replica 1 URL |
@@ -90,3 +90,10 @@ These must be set for the server to start:
 - [ ] `SMTP_PASS` — SMTP authentication password
 - [ ] `ALTCHA_HMAC_KEY` — HMAC key for ALTCHA proof-of-work captcha
 - [ ] `AES_ENCRYPTION_KEY` — AES-256 key for encrypting deposit credentials
+
+## Deploy-only
+
+Read by the proxy or by `infra/stack.yml`, never by the app:
+
+- `ORIGIN_AUTH_SECRET` — Value the proxy requires in the X-Pubpub-Origin-Auth header; while unset it refuses every request but local ones
+- `WORKER_REPLICAS` — Number of worker replicas (default: 2)

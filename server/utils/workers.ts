@@ -136,6 +136,7 @@ export const addWorkerTask = async ({
 	type,
 	input,
 	priority = getDefaultTaskPriority(),
+	userId,
 }: {
 	type:
 		| 'import'
@@ -147,8 +148,10 @@ export const addWorkerTask = async ({
 		| 'redepositDois';
 	input: any;
 	priority?: number;
+	/** The user who started the task, who alone can read it. */
+	userId?: string | null;
 }) => {
-	const workerTask = await createWorkerTask({ type, input, priority });
+	const workerTask = await createWorkerTask({ type, input, priority, userId });
 	const message = Buffer.from(JSON.stringify({ id: workerTask.id, type, input }));
 	await sendMessageToOpenChannel(message, priority);
 	return workerTask;

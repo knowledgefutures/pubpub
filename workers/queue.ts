@@ -14,6 +14,8 @@ import { getAppCommit, isProd } from 'utils/environment';
 import { sentryDsn } from 'utils/sentryDsn';
 import { TaskPriority, taskQueueName } from 'utils/workers';
 
+import { storedTaskError } from './taskErrors';
+
 const maxWorkerTimeSeconds = 120;
 const maxWorkerThreads = 5;
 let currentWorkerThreads = 0;
@@ -134,7 +136,7 @@ const processTask = (channel) => async (message) => {
 		if (env.NODE_ENV === 'production') {
 			Sentry.captureException(error);
 		}
-		const message = error.message ? error.message : error;
+		const message = error?.message ? error.message : error;
 
 		// A task that throws finalizes its own bookkeeping, but a task whose *process* dies (OOM,
 		// container replacement, the watchdog below terminating the thread) never gets the chance.
@@ -163,7 +165,7 @@ const processTask = (channel) => async (message) => {
 
 		await onWorkerFinished({
 			isProcessing: false,
-			error: message,
+			error: storedTaskError(taskData.type, error),
 			output,
 		});
 	};

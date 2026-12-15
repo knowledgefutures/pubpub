@@ -23,6 +23,11 @@ describe('getUploadPolicy', () => {
 	it.each([
 		'text/html',
 		'image/svg+xml',
+		'image/SVG+xml',
+		'image/x.svg+xml',
+		'image/xml',
+		'video/html',
+		'audio/x-html',
 		'text/plain',
 		'application/octet-stream',
 	])('requires an attachment for %s', (contentType) => {
@@ -32,6 +37,7 @@ describe('getUploadPolicy', () => {
 
 	it.each([
 		'image/jpeg',
+		'IMAGE/PNG',
 		'video/mp4',
 		'audio/mpeg',
 		'application/pdf',

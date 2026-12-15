@@ -3,78 +3,53 @@ import type { FileResult } from 'tmp-promise';
 import type { DocJson } from 'types';
 import type { PandocTarget } from 'utils/export/formats';
 
-import type { NotesData, PandocFlag, PubMetadata } from './types';
+import type { NotesData, PubMetadata } from './types';
 
 import { emitPandocJson, fromProsemirror } from '@pubpub/prosemirror-pandoc';
-import { spawnSync } from 'child_process';
+import { convertExport } from 'converter/client';
+import {
+	ConversionError,
+	type ExportMetadata,
+	type ExportTarget,
+	exportEmbedsMedia,
+	exportTargets,
+} from 'converter/protocol';
 import dateFormat from 'dateformat';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import YAML from 'yaml';
 
 import { editorSchema, getReactedDocFromJson } from 'components/Editor';
-import { getPathToCslFileForCitationStyleKind } from 'server/utils/citations';
 import { normalizeOrcid } from 'utils/orcid';
 
-import { converterEnv } from '../../utils/converterEnv';
+import { createFragments } from '../import/fragments';
 import { rules } from '../import/rules';
+import { fetchExportMedia } from './media';
 import {
 	getPandocNotesById,
 	modifyJatsContentToIncludeUnstructuredNotes,
 	type PandocNotes,
 } from './notes';
 import { runTransforms } from './transforms';
-import { getAffiliations, getDedupedAffliations, getTmpFileForExtension } from './util';
+import { getAffiliations, getDedupedAffliations } from './util';
 
-const formatToTemplateExtension = {
-	epub: 'epub3',
-};
-
-const getTemplatePath = (pandocTarget: string) => {
-	const targetExtension = formatToTemplateExtension[pandocTarget] || pandocTarget;
-	return path.join(__dirname, 'templates', `default.${targetExtension}`);
-};
-
-const httpsMediaOnlyFilterPath = path.join(__dirname, 'filters', 'httpsMediaOnly.lua');
-
-export const createPandocArgs = (
-	pandocTarget: PandocTarget,
-	pandocFlags: PandocFlag[],
-	tmpFilePath: string,
-	metadataFilePath?: string,
-	bibliographyFilePath?: string,
-) => {
-	// pandoc inexplicably does not include a default template for docx or odt
-	const template = pandocTarget !== 'docx' && pandocTarget !== 'odt' && pandocTarget !== 'json';
-	const targetPlusFlags =
-		pandocTarget + pandocFlags.map((f) => `${f.enabled ? '+' : '-'}${f.name}`).join('');
-	return [
-		['-f', 'json'],
-		['-t', targetPlusFlags],
-		['-o', tmpFilePath],
-		template && [`--template=${getTemplatePath(pandocTarget)}`],
-		metadataFilePath && [`--metadata-file=${metadataFilePath}`],
-		bibliographyFilePath && [`--bibliography=${bibliographyFilePath}`],
-		['--citeproc'],
-		[`--lua-filter=${httpsMediaOnlyFilterPath}`],
-	]
-		.filter((x): x is string[] => !!x)
-		.reduce((acc, next) => [...acc, ...next], []);
-};
-
-const createCslJsonBibliographyFile = async (notes: PandocNotes) => {
-	const cslJson = Object.values(notes).map((note) => {
+const cslJsonReferences = (notes: PandocNotes) =>
+	Object.values(notes).map((note) => {
 		if (!note.id && note.structuredHtml) {
 			note.id = note.structuredHtml;
 		}
 		return note.cslJson;
 	});
-	const file = await getTmpFileForExtension('json');
-	fs.writeFileSync(file.path, JSON.stringify(cslJson));
-	return file.path;
-};
 
-const createYamlMetadataFile = async (pubMetadata: PubMetadata, pandocTarget: PandocTarget) => {
+const text = (value: unknown) => (value === null || value === undefined ? '' : String(value));
+const optionalText = (value: unknown) =>
+	value === null || value === undefined || value === '' ? undefined : String(value);
+
+/** The metadata pandoc gets for an export, built only from these fields. */
+export const getExportMetadata = (
+	pubMetadata: PubMetadata,
+	pandocTarget: ExportTarget,
+): ExportMetadata => {
 	const {
 		title,
 		slug,
@@ -84,36 +59,29 @@ const createYamlMetadataFile = async (pubMetadata: PubMetadata, pandocTarget: Pa
 		communityTitle,
 		publisher,
 		doi,
-		citationStyle,
 		license,
 		pubUrl,
 	} = pubMetadata;
-	const cslFile = getPathToCslFileForCitationStyleKind(citationStyle);
 	const dedupedAffiliations = getDedupedAffliations(attributions);
-	const formattedAffiliations = dedupedAffiliations.map((aff, affIndex) => {
-		return { id: affIndex, organization: aff };
-	});
-	const formattedAttributions = attributions.map((attr) => {
+	const author = attributions.map((attr) => {
 		if (pandocTarget === 'jats_archiving') {
 			const publicEmail = 'publicEmail' in attr.user ? attr.user.publicEmail : null;
-			const affiliationIds = getAffiliations(attr).map((aff) => {
-				return dedupedAffiliations.indexOf(aff);
-			});
-			const orcid = normalizeOrcid(attr.user.orcid);
-
 			return {
-				...(attr.user.lastName && { surname: attr.user.lastName }),
-				...(attr.user.firstName && { 'given-names': attr.user.firstName }),
-				...(publicEmail && { email: publicEmail }),
-				...(orcid && { orcid }),
-				...(attr.affiliation && { affiliation: affiliationIds }),
+				surname: optionalText(attr.user.lastName),
+				'given-names': optionalText(attr.user.firstName),
+				email: optionalText(publicEmail),
+				orcid: optionalText(normalizeOrcid(attr.user.orcid)),
+				affiliation: attr.affiliation
+					? getAffiliations(attr).map((aff) => dedupedAffiliations.indexOf(aff))
+					: undefined,
 			};
 		}
-		return attr.user.fullName;
+		return text(attr.user.fullName);
 	});
-	const metadata = YAML.stringify({
-		title,
-		author: formattedAttributions,
+	const collection = primaryCollectionMetadata ?? {};
+	return {
+		title: text(title),
+		author,
 		...(publishedDateString && {
 			date: {
 				day: dateFormat(publishedDateString, 'dd'),
@@ -122,40 +90,28 @@ const createYamlMetadataFile = async (pubMetadata: PubMetadata, pandocTarget: Pa
 			},
 		}),
 		journal: {
-			title: communityTitle,
-			...(primaryCollectionMetadata && {
-				...(primaryCollectionMetadata.printIssn && {
-					pissn: primaryCollectionMetadata.printIssn,
-				}),
-				...(primaryCollectionMetadata.electronicIssn && {
-					eissn: primaryCollectionMetadata.electronicIssn,
-				}),
-			}),
-			'publisher-name': publisher || communityTitle,
+			title: text(communityTitle),
+			pissn: optionalText(collection.printIssn),
+			eissn: optionalText(collection.electronicIssn),
+			'publisher-name': text(publisher || communityTitle),
 		},
 		copyright: {
-			text: license.full,
-			type: license.short,
-			...(license.link && { link: license.link }),
+			text: text(license.full),
+			type: text(license.short),
+			link: optionalText(license.link),
 		},
-		affiliation: formattedAffiliations,
-		uri: pubUrl,
+		affiliation: dedupedAffiliations.map((organization, id) => ({
+			id,
+			organization: text(organization),
+		})),
+		uri: text(pubUrl),
 		article: {
-			...(doi && { doi }),
-			'elocation-id': slug,
-			...(primaryCollectionMetadata && {
-				...(primaryCollectionMetadata.issue && { issue: primaryCollectionMetadata.issue }),
-				...(primaryCollectionMetadata.volume && {
-					volume: primaryCollectionMetadata.volume,
-				}),
-			}),
+			doi: optionalText(doi),
+			'elocation-id': text(slug),
+			issue: optionalText(collection.issue),
+			volume: optionalText(collection.volume),
 		},
-		'link-citations': true, // See https://github.com/jgm/pandoc/issues/6013#issuecomment-921409135
-		...(cslFile && { csl: cslFile }),
-	});
-	const file = await getTmpFileForExtension('yaml');
-	fs.writeFileSync(file.path, metadata);
-	return file.path;
+	};
 };
 
 const createResources = (pandocNotes: PandocNotes) => {
@@ -164,14 +120,6 @@ const createResources = (pandocNotes: PandocNotes) => {
 			return pandocNotes[id];
 		},
 	};
-};
-
-const getPandocFlags = (options: ExportWithPandocOptions): PandocFlag[] => {
-	const { pandocTarget } = options;
-	if (pandocTarget === 'jats_archiving') {
-		return [{ name: 'element_citations', enabled: true }];
-	}
-	return [];
 };
 
 const reactPubDoc = (options: ExportWithPandocOptions) => {
@@ -184,17 +132,6 @@ const reactPubDoc = (options: ExportWithPandocOptions) => {
 	);
 };
 
-const callPandoc = (pandocJson: object, args: string[]) => {
-	const proc = spawnSync('pandoc', ['+RTS', '-M2g', '-RTS', ...args], {
-		input: JSON.stringify(pandocJson),
-		env: converterEnv(),
-		maxBuffer: 1024 * 1024 * 25,
-		timeout: 5 * 60 * 1000,
-		killSignal: 'SIGKILL',
-	});
-	return { error: proc.stderr.toString(), success: proc.status === 0 };
-};
-
 type ExportWithPandocOptions = {
 	pubDoc: DocJson;
 	pandocTarget: PandocTarget;
@@ -203,32 +140,52 @@ type ExportWithPandocOptions = {
 	notesData: NotesData;
 };
 
+const isExportTarget = (target: string): target is ExportTarget =>
+	exportTargets.includes(target as ExportTarget);
+
+/** Converts a doc to pandoc JSON, asking the converter for fragments until none are missing. */
+export const toPandocJson = async (pubDoc: DocJson, pandocNotes: PandocNotes) => {
+	const fragments = createFragments();
+	const resources = { ...createResources(pandocNotes), fragments };
+	const transform = () =>
+		fromProsemirror(pubDoc, rules, { prosemirrorDocWidth: 675, resources }).asNode();
+	let pandocAst = transform();
+	for (let round = 0; round < 3; round++) {
+		// biome-ignore lint/performance/noAwaitInLoops: each round converts what the last one found
+		if (!(await fragments.convertMissing())) {
+			break;
+		}
+		pandocAst = transform();
+	}
+	return emitPandocJson(runTransforms(pandocAst));
+};
+
 export const exportWithPandoc = async (options: ExportWithPandocOptions) => {
 	const { pandocTarget, pubMetadata, tmpFile, notesData } = options;
-	const pandocNotes = getPandocNotesById(notesData);
-	const pubDoc = reactPubDoc(options);
-	const metadataFile = await createYamlMetadataFile(pubMetadata, pandocTarget);
-	const bibliographyFile = await createCslJsonBibliographyFile(pandocNotes);
-	const pandocFlags = getPandocFlags(options);
-	const pandocArgs = createPandocArgs(
-		pandocTarget,
-		pandocFlags,
-		tmpFile.path,
-		metadataFile,
-		bibliographyFile,
-	);
-	const preTransformedPandocAst = fromProsemirror(pubDoc, rules, {
-		prosemirrorDocWidth: 675,
-		resources: createResources(pandocNotes),
-	}).asNode();
-	const pandocAst = runTransforms(preTransformedPandocAst);
-	const pandocJson = emitPandocJson(pandocAst);
-	const { error, success } = callPandoc(pandocJson, pandocArgs);
-	if (!success) {
-		throw new Error(error);
+	if (!isExportTarget(pandocTarget)) {
+		throw new ConversionError('unsupported_format');
 	}
-	// At this point, pandoc has written the document to our temp file. Here
-	// we do some additional post-processing.
+	const pandocNotes = getPandocNotesById(notesData);
+	const references = cslJsonReferences(pandocNotes);
+	const pandocJson = await toPandocJson(reactPubDoc(options), pandocNotes);
+	const workDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'export-'));
+	try {
+		const { document, media } = exportEmbedsMedia(pandocTarget)
+			? await fetchExportMedia(pandocJson, workDir)
+			: { document: pandocJson, media: [] };
+		const output = await convertExport({
+			target: pandocTarget,
+			document,
+			references,
+			media,
+			metadata: getExportMetadata(pubMetadata, pandocTarget),
+			citationStyle: pubMetadata.citationStyle,
+			workDir,
+		});
+		await fs.promises.writeFile(tmpFile.path, output);
+	} finally {
+		await fs.promises.rm(workDir, { recursive: true, force: true });
+	}
 	if (pandocTarget === 'jats_archiving') {
 		const pandocOutput = fs.readFileSync(tmpFile.path).toString();
 		const transformedOutput = modifyJatsContentToIncludeUnstructuredNotes(

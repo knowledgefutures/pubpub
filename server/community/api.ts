@@ -99,6 +99,7 @@ export const communityServer = s.router(contract.community, {
 				key,
 				requestedByEmail: req.user?.email,
 			},
+			userId: req.user?.id,
 		});
 
 		return {

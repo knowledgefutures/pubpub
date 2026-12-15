@@ -50,6 +50,8 @@
 		"workers-prod": "NODE_PATH=./dist/server/client:./dist/server WORKER=true node --enable-source-maps dist/server/workers/init",
 		"pubstash-dev": "NODE_PATH=./dist/server/client:./dist/server:./dist node --enable-source-maps --watch dist/server/pubstash/server.js",
 		"pubstash-prod": "NODE_PATH=./dist/server/client:./dist/server:./dist node --enable-source-maps dist/server/pubstash/server.js",
+		"converter-dev": "NODE_PATH=./dist/server/client:./dist/server:./dist node --enable-source-maps --watch dist/server/converter/main.js",
+		"converter-prod": "NODE_PATH=./dist/server/client:./dist/server:./dist node --enable-source-maps dist/server/converter/main.js",
 		"upload-sentry-sourcemaps": "sentry-cli sourcemaps inject -p pubpub-v6 dist/server && sentry-cli releases files -p pubpub-v6 $SOURCE_VERSION upload-sourcemaps --url-prefix /app --strip-common-prefix --wait dist/server"
 	},
 	"dependencies": {

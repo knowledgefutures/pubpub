@@ -125,6 +125,7 @@ export const accountServer = s.router(contract.account, {
 		const workerTask = await addWorkerTask({
 			type: 'accountExport',
 			input: { userId, key },
+			userId,
 		});
 
 		return {

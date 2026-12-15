@@ -337,6 +337,7 @@ wait_rollout() {
 wait_rollout pubpub_app 600
 wait_rollout pubpub_worker 300
 wait_rollout pubpub_pubstash 300
+wait_rollout pubpub_converter 300
 wait_rollout pubpub_cron 300
 
 echo "Deployed ${STACK_NAME} @ ${IMAGE_TAG} (${APP_COMMIT}) to $(hostname)"

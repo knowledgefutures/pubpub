@@ -1,30 +1,15 @@
-import tmp from 'tmp-promise';
+import { convertImage } from 'converter/client';
 
-import { extensionFor, spawn } from './util';
+import { extensionFor } from './util';
 
+/** PDFs and TIFFs become PNGs browsers can show; other files are left as they are. */
 export const convertFileTypeIfNecessary = async (tmpFilePath: string) => {
 	const extension = extensionFor(tmpFilePath);
 	if (extension === 'pdf') {
-		// Convert with pdftoppm
-		const { path: pngPath } = await tmp.file({ postfix: '.png' });
-		// pdftoppm tacks the extension onto the output file name. Whatever.
-		const pathWithoutExtension = pngPath.slice(0, -4);
-		await spawn('pdftoppm', [
-			tmpFilePath,
-			pathWithoutExtension,
-			'-png',
-			'-singlefile',
-			'-rx',
-			'300',
-			'-ry',
-			'300',
-		]);
-		return pngPath;
+		return convertImage(tmpFilePath, 'pdf');
 	}
 	if (extension === 'tiff' || extension === 'tif') {
-		const pngPath = await tmp.tmpName({ postfix: '.png' });
-		await spawn('convert', ['-quiet', tmpFilePath, pngPath]);
-		return pngPath;
+		return convertImage(tmpFilePath, 'tiff');
 	}
 	return tmpFilePath;
 };

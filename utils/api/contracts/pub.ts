@@ -112,7 +112,7 @@ const textRouter = {
 				.extend({ collectionId: z.string().uuid().optional() })
 				.partial()
 				.optional(),
-			sourceFiles: z.array(sourceFileSchema),
+			sourceFiles: z.array(sourceFileSchema).max(200),
 		}),
 		responses: {
 			201: z.object({ doc: docJsonSchema, pub: pubSchema }),

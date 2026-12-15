@@ -11,7 +11,7 @@ import { transformPubToResource } from 'deposit/transform/pub';
 import { assertValidResource } from 'deposit/validate';
 import { assertCommunityApprovedForDoi } from 'server/doi/permissions';
 import { generateDoi } from 'server/doi/queries';
-import { env } from 'server/env';
+import { assertOwnUploads } from 'server/import/queries';
 import { verifyCaptchaPayload } from 'server/utils/captcha';
 import { BadRequestError, ForbiddenError, NotFoundError } from 'server/utils/errors';
 import { getPubDraftDoc } from 'server/utils/firebaseAdmin';
@@ -320,10 +320,9 @@ export const pubServer = s.router(contract.pub, {
 		},
 		importOld: async ({ req, body }) => {
 			const community = await ensureUserIsCommunityAdmin(req);
+			assertOwnUploads(body.sourceFiles, req.user.id);
 
 			const { collectionId, ...createPubArgs } = body.pub ?? {};
-
-			const baseUrl = `http://127.0.0.1:${env.PORT}`;
 
 			const pub = await createPub({
 				communityId: community.id,
@@ -333,7 +332,7 @@ export const pubServer = s.router(contract.pub, {
 
 			const task = await importToPub({
 				pubId: pub.id,
-				baseUrl,
+				userId: req.user.id,
 				importBody: {
 					sourceFiles: body.sourceFiles,
 				},

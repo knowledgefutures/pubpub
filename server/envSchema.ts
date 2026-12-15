@@ -156,6 +156,15 @@ export const envSchema = z.object({
 	// ── Message Queues ──────────────────────────────────────────────────
 	CLOUDAMQP_URL: z.string().describe('CloudAMQP (RabbitMQ) connection URL'),
 
+	// ── Converter ───────────────────────────────────────────────────────
+	CONVERTER_URL: z
+		.string()
+		.url()
+		.optional()
+		.describe(
+			'Document converter URL. Defaults to http://converter:8080 in production; unset elsewhere, it runs in-process',
+		),
+
 	// ── Zotero ──────────────────────────────────────────────────────────
 	ZOTERO_CLIENT_KEY: z.string().describe('Zotero OAuth1 consumer key'),
 	ZOTERO_CLIENT_SECRET: z.string().describe('Zotero OAuth1 consumer secret'),

@@ -51,6 +51,10 @@ export class WorkerTask extends Model<
 	@Column(DataType.INTEGER)
 	declare priority: number | null;
 
+	/** Who started the task; only they can read it, except pub exports. */
+	@Column(DataType.UUID)
+	declare userId: CreationOptional<string | null>;
+
 	@Index({ name: 'worker_tasks_created_at_type', using: 'BTREE' })
 	declare createdAt: CreationOptional<Date>;
 }

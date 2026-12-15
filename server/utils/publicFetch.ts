@@ -1,5 +1,11 @@
-import { lookup } from 'node:dns/promises';
+import type { LookupAddress } from 'node:dns';
+import type { IncomingMessage } from 'node:http';
+
+import dns from 'node:dns';
+import http from 'node:http';
+import https from 'node:https';
 import { BlockList, isIP } from 'node:net';
+import { Readable } from 'node:stream';
 
 import { BadRequestError } from 'server/utils/errors';
 
@@ -27,11 +33,12 @@ const blockedIpv6 = new BlockList();
 
 (
 	[
-		['::', 128],
-		['::1', 128],
+		['::', 96],
 		['::ffff:0:0', 96],
 		['64:ff9b::', 96],
+		['64:ff9b:1::', 48],
 		['100::', 64],
+		['2001::', 32],
 		['2001:db8::', 32],
 		['2002::', 16],
 		['fc00::', 7],
@@ -48,45 +55,168 @@ export const isPublicAddress = (address: string) => {
 	return false;
 };
 
-/** Parses an http(s) URL and checks that every address its host resolves to is public. */
-export const assertPublicUrl = async (input: string | URL) => {
-	let url: URL;
-	try {
-		url = new URL(input);
-	} catch {
-		throw new BadRequestError(new Error('Invalid URL'));
-	}
-	if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-		throw new BadRequestError(new Error('Only http and https URLs are allowed'));
-	}
-	const host = url.hostname.replace(/^\[(.*)\]$/, '$1');
-	let addresses: { address: string }[];
-	try {
-		addresses = await lookup(host, { all: true, verbatim: true });
-	} catch {
-		throw new BadRequestError(new Error('Could not resolve host'));
-	}
-	if (!addresses.length || !addresses.every(({ address }) => isPublicAddress(address))) {
-		throw new BadRequestError(new Error('Address not allowed'));
-	}
-	return url;
+const headersObject = (init?: HeadersInit) => {
+	const out: Record<string, string> = {};
+	new Headers(init).forEach((value, name) => {
+		out[name] = value;
+	});
+	return out;
 };
 
-/** Fetches a public http(s) URL, checking each redirect target the same way. */
-export const fetchPublicUrl = async (
-	input: string | URL,
-	init: Omit<RequestInit, 'redirect'> = {},
-	redirectsLeft = 5,
-): Promise<Response> => {
-	const url = await assertPublicUrl(input);
-	const response = await fetch(url, { ...init, redirect: 'manual' });
-	const location = response.headers.get('location');
-	if (response.status < 300 || response.status >= 400 || !location) {
-		return response;
-	}
-	await response.body?.cancel();
-	if (redirectsLeft <= 0) {
-		throw new BadRequestError(new Error('Too many redirects'));
-	}
-	return fetchPublicUrl(new URL(location, url), init, redirectsLeft - 1);
+const notAllowed = () => new BadRequestError(new Error('Address not allowed'));
+
+type Lookup = (hostname: string) => Promise<LookupAddress[]>;
+
+const systemLookup: Lookup = (hostname) =>
+	dns.promises.lookup(hostname, { all: true, verbatim: true });
+
+type FetcherOptions = {
+	/** Which resolved addresses may be connected to. */
+	isAllowedAddress?: (address: string) => boolean;
+	lookup?: Lookup;
 };
+
+/** Fetches that connect only to addresses that were checked, so a second lookup can't swap them. */
+export const createPublicFetcher = ({
+	isAllowedAddress = isPublicAddress,
+	lookup = systemLookup,
+}: FetcherOptions = {}) => {
+	const resolve = async (host: string) => {
+		if (isIP(host)) {
+			if (!isAllowedAddress(host)) throw notAllowed();
+			return [{ address: host, family: isIP(host) }];
+		}
+		let addresses: LookupAddress[];
+		try {
+			addresses = await lookup(host);
+		} catch {
+			throw new BadRequestError(new Error('Could not resolve host'));
+		}
+		if (!addresses.length || !addresses.every(({ address }) => isAllowedAddress(address))) {
+			throw notAllowed();
+		}
+		return addresses;
+	};
+
+	const parse = (input: string | URL, protocols: string[]) => {
+		let url: URL;
+		try {
+			url = new URL(input);
+		} catch {
+			throw new BadRequestError(new Error('Invalid URL'));
+		}
+		if (!protocols.includes(url.protocol) || url.username || url.password) {
+			throw new BadRequestError(new Error('URL not allowed'));
+		}
+		return url;
+	};
+
+	/** One request, no redirects followed, connected to a checked address. */
+	const request = async (url: URL, init: RequestInit = {}) => {
+		const host = url.hostname.replace(/^\[(.*)\]$/, '$1');
+		const [first] = await resolve(host);
+		const client = url.protocol === 'https:' ? https : http;
+		return new Promise<IncomingMessage>((resolvePromise, reject) => {
+			const req = client.request(
+				url,
+				{
+					method: init.method ?? 'GET',
+					headers: headersObject(init.headers),
+					// The checked address, never a fresh lookup.
+					lookup: (_hostname, options, callback) =>
+						options.all
+							? (callback as any)(null, [first])
+							: callback(null, first.address, first.family),
+					signal: init.signal ?? undefined,
+				},
+				resolvePromise,
+			);
+			req.on('error', reject);
+			req.end();
+		});
+	};
+
+	const toResponse = (message: IncomingMessage) => {
+		const headers = new Headers();
+		for (const [name, value] of Object.entries(message.headers)) {
+			if (Array.isArray(value)) value.forEach((v) => headers.append(name, v));
+			else if (value !== undefined) headers.set(name, value);
+		}
+		const status = message.statusCode ?? 502;
+		const body = [204, 304].includes(status)
+			? null
+			: (Readable.toWeb(message) as ReadableStream);
+		return new Response(body, { status, headers });
+	};
+
+	const follow = async (
+		input: string | URL,
+		init: RequestInit,
+		protocols: string[],
+		redirectsLeft: number,
+	): Promise<{ url: URL; message: IncomingMessage }> => {
+		const url = parse(input, protocols);
+		const message = await request(url, init);
+		const location = message.headers.location;
+		const status = message.statusCode ?? 0;
+		if (status < 300 || status >= 400 || !location) {
+			return { url, message };
+		}
+		message.destroy();
+		if (redirectsLeft <= 0) {
+			throw new BadRequestError(new Error('Too many redirects'));
+		}
+		return follow(new URL(location, url), init, protocols, redirectsLeft - 1);
+	};
+
+	/** Fetches a public http(s) URL, checking each redirect target the same way. */
+	const fetchPublicUrl = async (
+		input: string | URL,
+		init: Omit<RequestInit, 'redirect'> = {},
+		redirectsLeft = 5,
+	) => toResponse((await follow(input, init, ['http:', 'https:'], redirectsLeft)).message);
+
+	/** Downloads a public https file within size and time limits. */
+	const fetchPublicFile = async (
+		input: string | URL,
+		{
+			maxBytes,
+			timeoutMs,
+			maxRedirects = 3,
+		}: { maxBytes: number; timeoutMs: number; maxRedirects?: number },
+	) => {
+		const signal = AbortSignal.timeout(timeoutMs);
+		const headers = { 'user-agent': 'PubPub (+https://pubpub.org)' };
+		const { message } = await follow(input, { signal, headers }, ['https:'], maxRedirects);
+		if (message.statusCode !== 200) {
+			message.destroy();
+			throw new BadRequestError(new Error('Download failed'));
+		}
+		if (Number(message.headers['content-length'] ?? 0) > maxBytes) {
+			message.destroy();
+			throw new BadRequestError(new Error('File too large'));
+		}
+		const chunks: Buffer[] = [];
+		let size = 0;
+		for await (const chunk of message) {
+			size += chunk.length;
+			if (size > maxBytes) {
+				message.destroy();
+				throw new BadRequestError(new Error('File too large'));
+			}
+			chunks.push(chunk);
+		}
+		return Buffer.concat(chunks);
+	};
+
+	/** Parses an http(s) URL and checks that every address its host resolves to is allowed. */
+	const assertPublicUrl = async (input: string | URL) => {
+		const url = parse(input, ['http:', 'https:']);
+		await resolve(url.hostname.replace(/^\[(.*)\]$/, '$1'));
+		return url;
+	};
+
+	return { fetchPublicUrl, fetchPublicFile, assertPublicUrl };
+};
+
+export const { fetchPublicUrl, fetchPublicFile, assertPublicUrl } = createPublicFetcher();

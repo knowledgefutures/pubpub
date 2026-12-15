@@ -1,9 +1,9 @@
-import { spawnSync } from 'child_process';
-import Cite from 'citation-js';
-import fs from 'fs';
+import type { BibliographyFormat } from 'converter/protocol';
 
-import { converterEnv } from '../../utils/converterEnv';
-import { getTmpFileForExtension } from '../export/util';
+import Cite from 'citation-js';
+import { convertBibliography } from 'converter/client';
+import { promises as fs } from 'fs';
+
 import { jatsToBibtex } from './jatsBibliography';
 import { extensionFor } from './util';
 
@@ -23,42 +23,59 @@ export const extractRefBlocks = (pandocAst) => {
 	return { pandocAst, refBlocks: null };
 };
 
-const extractCitationsUsingPandoc = (bibliographyTmpPath, docx = false) => {
-	const pandocOptions = ['--sandbox', bibliographyTmpPath, '-t', 'csljson'];
-	if (docx) {
-		pandocOptions.push('-f', 'docx+citations');
-	}
-	const proc = spawnSync('pandoc', ['+RTS', '-M1g', '-RTS', ...pandocOptions], {
-		env: converterEnv(),
-		timeout: 60 * 1000,
-		killSignal: 'SIGKILL',
-	});
-	const output = proc.stdout.toString();
-	const cslJson = JSON.parse(output);
-	return Object.fromEntries(
-		cslJson.map((entry) => {
-			const structuredValue = new Cite(entry).format('bibtex');
-			return [entry.id, { structuredValue }];
+const formatForExtension: Record<string, BibliographyFormat> = {
+	bib: 'biblatex',
+	bibtex: 'bibtex',
+	json: 'csljson',
+	ris: 'ris',
+	xml: 'endnotexml',
+};
+
+/** Bibliography items by citation id, from CSL JSON items. */
+export const toBibliographyItems = (references: unknown[]) =>
+	Object.fromEntries(
+		references.flatMap((entry) => {
+			const id = (entry as { id?: unknown })?.id;
+			if (
+				!entry ||
+				typeof entry !== 'object' ||
+				Array.isArray(entry) ||
+				typeof id !== 'string'
+			) {
+				return [];
+			}
+			try {
+				return [[id, { structuredValue: new Cite(entry).format('bibtex') }]];
+			} catch {
+				return [];
+			}
 		}),
 	);
-};
 
-const getBibPathFromJats = async (documentTmpPath) => {
-	const { path: bibFilePath } = await getTmpFileForExtension('bib');
-	fs.writeFileSync(bibFilePath, jatsToBibtex(fs.readFileSync(documentTmpPath)));
-	return bibFilePath;
-};
-
-export const extractBibliographyItems = async ({ bibliography, document, extractBibFromJats }) => {
+export const extractBibliographyItems = async ({
+	bibliography,
+	document,
+	extractBibFromJats,
+	documentReferences,
+}: {
+	bibliography?: { tmpPath: string };
+	document?: { tmpPath: string };
+	extractBibFromJats: boolean;
+	documentReferences?: unknown[];
+}) => {
 	if (bibliography) {
-		return extractCitationsUsingPandoc(bibliography.tmpPath);
+		const format = formatForExtension[extensionFor(bibliography.tmpPath)];
+		return format
+			? toBibliographyItems(await convertBibliography(bibliography.tmpPath, format))
+			: {};
 	}
 	if (document && extensionFor(document.tmpPath) === 'xml' && extractBibFromJats) {
-		const generatedBibPath = await getBibPathFromJats(document.tmpPath);
-		return extractCitationsUsingPandoc(generatedBibPath);
+		const bibPath = `${document.tmpPath}.references.bib`;
+		await fs.writeFile(bibPath, jatsToBibtex(await fs.readFile(document.tmpPath)));
+		return toBibliographyItems(await convertBibliography(bibPath, 'bibtex'));
 	}
-	if (document && extensionFor(document.tmpPath) === 'docx') {
-		return extractCitationsUsingPandoc(document.tmpPath, true);
+	if (documentReferences) {
+		return toBibliographyItems(documentReferences);
 	}
 	return {};
 };

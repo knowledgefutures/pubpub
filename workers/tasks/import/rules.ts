@@ -1,5 +1,4 @@
 import {
-	pandocUtils,
 	RuleSet,
 	setPandocApiVersion,
 	transformers,
@@ -29,15 +28,6 @@ const {
 	pandocTableTransformer,
 	prosemirrorTableTransformer,
 } = transformers;
-
-const {
-	getPandocDocForHtmlString,
-	htmlStringToPandocBlocks,
-	htmlStringToPandocInline,
-	pandocBlocksToHtmlString,
-	pandocInlineToPlainString,
-	pandocInlineToHtmlString,
-} = pandocUtils;
 
 const rules = new RuleSet(editorSchema);
 
@@ -149,11 +139,11 @@ rules.transform('Code', 'code', {
 			type: 'code',
 		};
 	},
-	fromProsemirrorMark: (_, content) => {
+	fromProsemirrorMark: (_, content, { resources }) => {
 		return {
 			type: 'Code',
 			attr: createAttr(),
-			content: pandocInlineToPlainString(content),
+			content: resources.fragments.inlinesToPlain(content),
 		};
 	},
 });
@@ -209,10 +199,10 @@ rules.toProsemirrorNode('Underline', pandocPassThroughTransformer);
 // Anything in quotation marks is its own node, to Pandoc
 rules.toProsemirrorNode('Quoted', pandocQuotedTransformer);
 
-rules.toProsemirrorNode('RawBlock', (node, { transform }) => {
+rules.toProsemirrorNode('RawBlock', (node, { transform, resources }) => {
 	const { format, content } = node;
 	if (format === 'html') {
-		const pandocAst = htmlStringToPandocBlocks(content);
+		const pandocAst = resources.fragments.htmlToBlocks(content);
 		return transform(pandocAst).asArray();
 	}
 	return {
@@ -221,10 +211,10 @@ rules.toProsemirrorNode('RawBlock', (node, { transform }) => {
 	};
 });
 
-rules.toProsemirrorNode('RawInline', (node, { transform }) => {
+rules.toProsemirrorNode('RawInline', (node, { transform, resources }) => {
 	const { format, content } = node;
 	if (format === 'html') {
-		const pandocAst = htmlStringToPandocInline(content);
+		const pandocAst = resources.fragments.htmlToInlines(content);
 		return transform(pandocAst).asArray();
 	}
 	if (format === 'tex') {
@@ -251,16 +241,16 @@ rules.toProsemirrorNode('Image', (node, { resources }) => {
 		attrs: {
 			id: node.attr.identifier,
 			url: resources.image(node.target.url),
-			caption: pandocInlineToHtmlString(node.content),
+			caption: resources.fragments.inlinesToHtml(node.content),
 			align: 'full',
 		},
 	};
 });
 
-rules.fromProsemirrorNode('image', (node) => {
-	const maybeAltTextDoc = getPandocDocForHtmlString(node.attrs.altText as string);
-	const altTextInlines = maybeAltTextDoc.blocks[0]?.content ?? [];
-	const captionBlocks = htmlStringToPandocBlocks(node.attrs.caption as string);
+rules.fromProsemirrorNode('image', (node, { resources }) => {
+	const altTextBlocks = resources.fragments.htmlToBlocks(node.attrs.altText as string);
+	const altTextInlines = altTextBlocks[0]?.content ?? [];
+	const captionBlocks = resources.fragments.htmlToBlocks(node.attrs.caption as string);
 	const imageOrAltText = isAllowedExportMediaUrl(node.attrs.url)
 		? [
 				{
@@ -289,7 +279,8 @@ rules.transform('Cite', 'citation', {
 		const { citations } = node;
 		return citations.map((citation) => {
 			const { structuredValue, unstructuredValue } = resources.citation(citation.citationId);
-			const customLabel = node.content.length && pandocInlineToPlainString(node.content);
+			const customLabel =
+				node.content.length && resources.fragments.inlinesToPlain(node.content);
 			const customLabelAttrs = customLabel ? { customLabel } : {};
 			return {
 				type: 'citation',
@@ -308,7 +299,7 @@ rules.transform('Cite', 'citation', {
 		const { id } = resources.note(node.attrs.id);
 		return {
 			type: 'Cite',
-			content: htmlStringToPandocInline(inputHtml),
+			content: resources.fragments.htmlToInlines(inputHtml),
 			citations: [
 				{
 					citationPrefix: [],
@@ -324,20 +315,21 @@ rules.transform('Cite', 'citation', {
 });
 
 rules.transform('Note', 'footnote', {
-	toProsemirrorNode: (node, { count }) => {
+	toProsemirrorNode: (node, { count, resources }) => {
 		const { content } = node;
 		return {
 			type: 'footnote',
 			attrs: {
-				value: pandocBlocksToHtmlString(content),
+				value: resources.fragments.blocksToHtml(content),
 				count: 1 + count('Note'),
 			},
 		};
 	},
 	fromProsemirrorNode: (node, { resources }) => {
 		const { unstructuredHtml, structuredHtml } = resources.note(node.attrs.id);
-		const unstructuredBlocks = unstructuredHtml && htmlStringToPandocBlocks(unstructuredHtml);
-		const structuredBlocks = structuredHtml && htmlStringToPandocBlocks(structuredHtml);
+		const unstructuredBlocks =
+			unstructuredHtml && resources.fragments.htmlToBlocks(unstructuredHtml);
+		const structuredBlocks = structuredHtml && resources.fragments.htmlToBlocks(structuredHtml);
 		const content = [structuredBlocks, unstructuredBlocks].reduce(
 			(acc, next) => [...acc, ...(next || [])],
 			[],

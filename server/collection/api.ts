@@ -127,6 +127,7 @@ export const collectionServer = s.router(contract.collection, {
 				communityId: collection.communityId,
 				ftpTargetIds: ftpTargetIds ?? [],
 			},
+			userId: req.user.id,
 		});
 		return { status: 200, body: { workerTaskId: workerTask.id } };
 	},

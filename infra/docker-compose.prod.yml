@@ -19,7 +19,7 @@ services:
             - rabbitmq
         ports:
             - "${WEB_PORT:-9876}:3000"
-        networks: [appnet]
+        networks: [appnet, convnet]
         healthcheck:
             test:
                 - CMD-SHELL
@@ -44,7 +44,7 @@ services:
         depends_on:
             - db
             - rabbitmq
-        networks: [appnet]
+        networks: [appnet, convnet]
 
     pubstash:
         image: pubpub:test-build
@@ -96,9 +96,28 @@ services:
             - "${DB_PORT:-5439}:5432"
         networks: [appnet]
 
+    converter:
+        image: pubpub:test-build
+        environment:
+            NODE_ENV: production
+            NODE_PATH: ./dist/server/client:./dist/server:./dist
+            HOME: /tmp
+            PORT: "8080"
+        command: ["node", "--enable-source-maps", "dist/server/converter/main.js"]
+        user: "65534:65534"
+        read_only: true
+        cap_drop: [ALL]
+        tmpfs:
+            - /tmp:size=1g
+        networks: [convnet]
+        pids_limit: 256
+
 networks:
     appnet:
         driver: bridge
+    convnet:
+        driver: bridge
+        internal: true
 
 volumes:
     # pgdata:

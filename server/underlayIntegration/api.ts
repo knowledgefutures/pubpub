@@ -184,6 +184,7 @@ export const underlayIntegrationServer = s.router(contract.underlayIntegration, 
 		const workerTask = await addWorkerTask({
 			type: 'pushToUnderlay',
 			input: { communityId: community.id },
+			userId: req.user?.id,
 		});
 		// Create the `running` log now so a reload immediately reflects the in-progress push; the
 		// worker adopts this same log when it starts (see beginPushLog).

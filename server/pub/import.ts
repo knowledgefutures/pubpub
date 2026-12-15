@@ -1,4 +1,4 @@
-import type { Express } from 'express';
+import type { Express, NextFunction, Request, Response } from 'express';
 
 import type * as types from 'types';
 import type { BaseSourceFile } from 'utils/api/schemas/import';
@@ -9,6 +9,8 @@ import type {
 	ProposedMetadata,
 } from 'utils/api/schemas/pub';
 
+import { ConversionError } from 'converter/client';
+import { promises as fs } from 'fs';
 import mime from 'mime-types';
 import multer from 'multer';
 import path from 'path';
@@ -19,6 +21,7 @@ import { BadRequestError, NotFoundError } from 'server/utils/errors';
 import { writeDocumentToPubDraft } from 'server/utils/firebaseTools';
 import { uploadAndConvertImages } from 'utils/import/uploadAndConvertImages';
 import { omitKeys } from 'utils/objects';
+import { MAX_UPLOAD_SIZE_BYTES } from 'utils/uploadConsts';
 import { importFiles } from 'workers/tasks/import/import';
 import { getTmpDirectoryPath } from 'workers/tasks/import/tmpDirectory';
 
@@ -57,11 +60,48 @@ export const createUploadMiddleware = async () => {
 		},
 	});
 
-	const upload = multer({ storage }).array('files');
-	return upload;
+	const upload = multer({
+		storage,
+		limits: { files: 50, fileSize: MAX_UPLOAD_SIZE_BYTES, fields: 50, fieldSize: 1024 * 1024 },
+	}).array('files');
+	return (req: Request, res: Response, next: NextFunction) => {
+		// @ts-expect-error we are mutating baby
+		req.tmpDir = tmpDirPath;
+		res.on('close', () => {
+			removeUploads(tmpDirPath).catch(() => {});
+		});
+		upload(req, res, (err?: unknown) =>
+			next(
+				err instanceof multer.MulterError
+					? new BadRequestError(new Error('Too many or too large files'))
+					: err,
+			),
+		);
+	};
 };
 
-export const convertFiles = async ({ files, tmpDir }: ConvertInput) => {
+/** Removes a request's uploads once it is done with them. */
+export const removeUploads = async (tmpDir?: string) => {
+	if (tmpDir) {
+		await fs.rm(tmpDir, { recursive: true, force: true });
+	}
+};
+
+const convertOrRefuse = async <T>(convert: () => Promise<T>) => {
+	try {
+		return await convert();
+	} catch (err) {
+		if (err instanceof ConversionError) {
+			throw new BadRequestError(new Error(err.userMessage));
+		}
+		throw err;
+	}
+};
+
+export const convertFiles = ({ files, tmpDir }: ConvertInput) =>
+	convertOrRefuse(() => convertUploadedFiles({ files, tmpDir }));
+
+const convertUploadedFiles = async ({ files, tmpDir }: ConvertInput) => {
 	const sourceFilesFromNormalFiles = (files as Express.Multer.File[]).map(
 		(file): BaseSourceFile & { tmpPath: string } => ({
 			clientPath: file.filename ?? file.originalname,

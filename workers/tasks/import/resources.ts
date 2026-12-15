@@ -1,3 +1,5 @@
+import type { Fragments } from './fragments';
+
 import path from 'path';
 
 import { generateAssetKeyForFile, getUrlForAssetKey, uploadFileToAssetStore } from './assetStore';
@@ -5,8 +7,6 @@ import { generateAssetKeyForFile, getUrlForAssetKey, uploadFileToAssetStore } fr
 type MissingImageWarning = {
 	type: 'missingImage';
 	path: string;
-	sourceFile?: string;
-	error?: string;
 	unableToFind?: true;
 	unableToUpload?: true;
 };
@@ -59,7 +59,17 @@ const uploadPendingSourceFile = async (sourceFile, newAssetKey) => {
 	throw new Error('Pending source file must have a tmpPath');
 };
 
-export const createTransformResources = ({ sourceFiles, document, bibliographyItems }) => {
+export const createTransformResources = ({
+	sourceFiles,
+	document,
+	bibliographyItems,
+	fragments,
+}: {
+	sourceFiles: any[];
+	document: { clientPath: string };
+	bibliographyItems: Record<string, any>;
+	fragments: Fragments;
+}) => {
 	const warnings: ResourceWarning[] = [];
 	const pendingUploadsMap = new Map();
 
@@ -81,15 +91,14 @@ export const createTransformResources = ({ sourceFiles, document, bibliographyIt
 	const uploadPendingResources = () =>
 		Promise.all(
 			[...pendingUploadsMap.entries()].map(([sourceFile, newAssetKey]) =>
-				uploadPendingSourceFile(sourceFile, newAssetKey).catch((error) =>
+				uploadPendingSourceFile(sourceFile, newAssetKey).catch((error) => {
+					console.error('Import could not upload a file:', error?.name);
 					warnings.push({
 						type: 'missingImage',
 						unableToUpload: true,
-						error: error.message,
-						sourceFile,
-						path: sourceFile.tmpPath || sourceFile.remoteUrl,
-					}),
-				),
+						path: sourceFile.clientPath,
+					});
+				}),
 			),
 		);
 
@@ -118,6 +127,7 @@ export const createTransformResources = ({ sourceFiles, document, bibliographyIt
 	return {
 		citation,
 		image,
+		fragments,
 		getWarnings: () => warnings,
 		uploadPendingResources,
 	};

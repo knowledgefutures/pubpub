@@ -16,12 +16,18 @@ import { mimeTypeSchema } from 'utils/api/schemas/upload';
 import { ensureUserIsCommunityAdmin } from 'utils/ensureUserIsCommunityAdmin';
 import { generateHash } from 'utils/hashes';
 
-export const generateFileNameForUpload = (file: string) => {
-	const folderName = generateHash(8);
-	const extension = file !== undefined ? file.split('.').pop() : 'jpg';
+/** A key under the uploader's own prefix, so the file can be imported later. */
+export const generateFileNameForUpload = (
+	file: string,
+	{ communityId, userId }: { communityId: string; userId: string },
+) => {
+	const extension =
+		(file !== undefined ? file.split('.').pop() : 'jpg')
+			?.replace(/[^A-Za-z0-9]/g, '')
+			.slice(0, 10) || 'bin';
 	const random = Math.floor(Math.random() * 8);
 	const now = new Date().getTime();
-	return `${folderName}/${random}${now}.${extension}`;
+	return `c${communityId}/u${userId}/${generateHash(8)}${random}${now}.${extension}`;
 };
 
 /**
@@ -111,7 +117,8 @@ const validateFileNameAndMimeType = ({
 
 export const uploadRouteImplementation: AppRouteOptions<typeof contract.upload.file> = {
 	handler: async ({ req }) => {
-		await ensureUserIsCommunityAdmin(req);
+		const community = await ensureUserIsCommunityAdmin(req);
+		const userId = (req.user as { id: string }).id;
 
 		const busboy = bb({ headers: req.headers });
 
@@ -127,7 +134,10 @@ export const uploadRouteImplementation: AppRouteOptions<typeof contract.upload.f
 							mimeType,
 						});
 
-						const key = generateFileNameForUpload(possiblyDerivedFilename);
+						const key = generateFileNameForUpload(possiblyDerivedFilename, {
+							communityId: community.id,
+							userId,
+						});
 
 						let size = 0;
 						await s3Client.uploadFileSplit(key, file, {

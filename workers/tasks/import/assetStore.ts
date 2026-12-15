@@ -3,6 +3,7 @@ import fs from 'fs';
 import { Transform } from 'stream';
 import { pipeline } from 'stream/promises';
 
+import { isWrongFileType, uploadPublicAsset } from 'server/utils/publicAssets';
 import { assetsClient } from 'server/utils/s3';
 import { isProd } from 'utils/environment';
 import { generateHash } from 'utils/hashes';
@@ -59,9 +60,16 @@ export const downloadFileFromAssetStore = async (
 	return filePath;
 };
 
+/** Uploads a file and returns its key, or null when its bytes don't match the key's extension. */
 export const uploadFileToAssetStore = async (filePath: string, givenAssetKey?: string) => {
 	const assetKey = givenAssetKey || generateAssetKeyForFile(filePath);
-	const readStream = fs.createReadStream(filePath);
-	await assetsClient.uploadFile(assetKey, readStream);
+	try {
+		await uploadPublicAsset(assetKey, filePath);
+	} catch (error) {
+		if (isWrongFileType(error)) {
+			return null;
+		}
+		throw error;
+	}
 	return assetKey;
 };

@@ -1,6 +1,5 @@
-import { assetsClient } from 'server/utils/s3';
+import { uploadPublicAsset } from 'server/utils/publicAssets';
 import { generateExportKey } from 'utils/export/keys';
-import { matchesExtension } from 'utils/fileSignatures';
 
 const PUBSTASH_URL = 'http://pubstash:8080';
 
@@ -24,10 +23,7 @@ export const exportWithPaged = async (
 	}
 
 	const pdf = Buffer.from(await response.arrayBuffer());
-	if (!matchesExtension(pdf, 'pdf')) {
-		throw new Error('PDF export failed: pubstash did not return a PDF');
-	}
 	const key = generateExportKey(opts.communityId, opts.pubId, 'pdf');
-	const { url } = await assetsClient.uploadFile(key, pdf);
+	const { url } = await uploadPublicAsset(key, pdf);
 	return url;
 };

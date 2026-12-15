@@ -14,7 +14,7 @@ export const downloadAndConvertFiles = async (
 	tmpDirectoryPath: string,
 ) => {
 	const budget: ByteBudget = { remaining: maxImportBytes };
-	return Promise.all(
+	const files = await Promise.all(
 		sourceFiles.map(async (sourceFile) => {
 			const { assetKey, clientPath } = sourceFile;
 			const tmpPath = path.resolve(tmpDirectoryPath, clientPath);
@@ -26,9 +26,12 @@ export const downloadAndConvertFiles = async (
 			const convertedTmpPath = await convertFileTypeIfNecessary(tmpPath);
 			if (convertedTmpPath !== tmpPath) {
 				const convertedKey = await uploadFileToAssetStore(convertedTmpPath);
-				return { ...sourceFile, assetKey: convertedKey, tmpPath: convertedTmpPath };
+				return convertedKey
+					? { ...sourceFile, assetKey: convertedKey, tmpPath: convertedTmpPath }
+					: null;
 			}
 			return { ...sourceFile, tmpPath };
 		}),
 	);
+	return files.filter((file) => file !== null);
 };

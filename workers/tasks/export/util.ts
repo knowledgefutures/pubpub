@@ -5,15 +5,14 @@ import fs from 'fs';
 import tmp from 'tmp-promise';
 
 import { Export } from 'server/models';
-import { assetsClient } from 'server/utils/s3';
+import { uploadPublicAsset } from 'server/utils/publicAssets';
 import { generateExportKey } from 'utils/export/keys';
 
 tmp.setGracefulCleanup();
 
 export const uploadDocument = async (communityId: string, pubId: string, tmpFile, extension) => {
-	const readableStream = fs.createReadStream(tmpFile.path);
 	const key = generateExportKey(communityId, pubId, extension);
-	const { url } = await assetsClient.uploadFile(key, readableStream);
+	const { url } = await uploadPublicAsset(key, tmpFile.path);
 	return url;
 };
 

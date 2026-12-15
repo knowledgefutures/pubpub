@@ -30,8 +30,14 @@ type PubPubS3ClientConfig = {
 	ACL?: ObjectCannedACL;
 };
 
+type UploadOptions = {
+	bufferStream?: boolean;
+	contentType?: string;
+	contentDisposition?: string;
+};
+
 type PubPubS3Client = {
-	uploadFile: (key: string, file: UploadInput, bufferStream?: boolean) => Promise<UploadResult>;
+	uploadFile: (key: string, file: UploadInput, options?: UploadOptions) => Promise<UploadResult>;
 	uploadFileSplit: (
 		key: string,
 		file: UploadInput,
@@ -82,19 +88,15 @@ export const createPubPubS3Client = (config: PubPubS3ClientConfig): PubPubS3Clie
 		},
 	});
 
-	const uploadFile = async (
-		key: string,
-		file: UploadInput,
-		buffer?: boolean,
-		contentLength?: number,
-	): Promise<UploadResult> => {
-		const body = buffer ? await bufferStream(file as Stream) : file;
+	const uploadFile: PubPubS3Client['uploadFile'] = async (key, file, options = {}) => {
+		const body = options.bufferStream ? await bufferStream(file as Stream) : file;
 		const putObjectCommand = new PutObjectCommand({
 			Bucket: bucket,
 			Key: key,
 			Body: body,
 			ACL,
-			...(!buffer && { ContentLength: contentLength }),
+			ContentType: options.contentType,
+			ContentDisposition: options.contentDisposition,
 		});
 		await s3Client.send(putObjectCommand);
 		return { url: `https://${bucket}/${key}` };

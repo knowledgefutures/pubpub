@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 import { exportWithPaged } from '../paged';
 
 const { uploadFile } = vi.hoisted(() => ({
-	uploadFile: vi.fn(async (key: string, _body: Buffer) => ({
+	uploadFile: vi.fn(async (key: string, _body: Buffer, _options?: object) => ({
 		url: `https://assets.pubpub.org/${key}`,
 	})),
 }));
@@ -36,9 +36,10 @@ describe('exportWithPaged', () => {
 		expect(url).toMatch(
 			/^https:\/\/assets\.pubpub\.org\/cc1\/pp1\/exports\/[0-9a-f]{16}\.pdf$/,
 		);
-		const [key, body] = uploadFile.mock.calls[0];
+		const [key, body, options] = uploadFile.mock.calls[0];
 		expect(url).toBe(`https://assets.pubpub.org/${key}`);
 		expect(Buffer.compare(body, pdf)).toBe(0);
+		expect(options).toMatchObject({ contentType: 'application/pdf' });
 	});
 
 	it('sends the access key when there is one', async () => {
@@ -58,7 +59,7 @@ describe('exportWithPaged', () => {
 		respondWith('<html><body>not a pdf</body></html>');
 		await expect(
 			exportWithPaged('<p>hi</p>', { communityId: 'c1', pubId: 'p1' }),
-		).rejects.toThrow(/did not return a PDF/);
+		).rejects.toThrow('wrong_file_type');
 		expect(uploadFile).not.toHaveBeenCalled();
 	});
 

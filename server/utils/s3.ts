@@ -28,6 +28,8 @@ type PubPubS3ClientConfig = {
 	secretAccessKey: string;
 	bucket: string;
 	ACL?: ObjectCannedACL;
+	/** Keep S3's own host in presigned URLs instead of the bucket name. */
+	keepS3Host?: boolean;
 };
 
 type UploadOptions = {
@@ -78,7 +80,7 @@ const bufferStream = async (stream: Stream): Promise<Buffer> => {
 };
 
 export const createPubPubS3Client = (config: PubPubS3ClientConfig): PubPubS3Client => {
-	const { accessKeyId, secretAccessKey, bucket, ACL } = config;
+	const { accessKeyId, secretAccessKey, bucket, ACL, keepS3Host } = config;
 
 	const s3Client = new S3Client({
 		region: 'us-east-1',
@@ -172,6 +174,9 @@ export const createPubPubS3Client = (config: PubPubS3ClientConfig): PubPubS3Clie
 		const url = await getSignedUrl(s3Client as any, command as any, {
 			expiresIn: expiresInSeconds,
 		});
+		if (keepS3Host) {
+			return url;
+		}
 		// Rewrite S3 hostname to custom domain so download URLs are consistent.
 		// Virtual-hosted: https://bucket.s3.region.amazonaws.com/key
 		// Path-style:     https://s3.region.amazonaws.com/bucket/key
@@ -233,6 +238,25 @@ export const exportsClient = createPubPubS3Client({
 	secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
 	bucket: 'assets.pubpub.org',
 });
+
+let privateExportsClient: PubPubS3Client | null = null;
+
+/** Client for PRIVATE_EXPORTS_BUCKET, or null when it is unset. */
+export const getPrivateExportsClient = () => {
+	const bucket = env.PRIVATE_EXPORTS_BUCKET;
+	if (!bucket) {
+		return null;
+	}
+	if (privateExportsClient?.bucket !== bucket) {
+		privateExportsClient = createPubPubS3Client({
+			accessKeyId: env.AWS_ACCESS_KEY_ID,
+			secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
+			bucket,
+			keepS3Host: true,
+		});
+	}
+	return privateExportsClient;
+};
 
 export const scamClient = createPubPubS3Client({
 	accessKeyId: env.AWS_ACCESS_KEY_ID,

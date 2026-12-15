@@ -24,8 +24,9 @@ import {
 	UserSubscription,
 	ZoteroIntegration,
 } from 'server/models';
+import { storeExport } from 'server/privateExport/storage';
 import { sendAccountExportReadyEmail } from 'server/utils/email';
-import { exportsClient } from 'server/utils/s3';
+import { mainSiteHost } from 'server/utils/email/baseUrl';
 import { updateWorkerTask } from 'server/workerTask/queries';
 import { communityUrl, pubUrl } from 'utils/canonicalUrls';
 
@@ -426,19 +427,17 @@ export const accountExportTask = async ({
 
 	archive.finalize();
 
-	// Upload to S3 (private — no public-read ACL)
-	const s3Key = `${key}.zip`;
-	await exportsClient.uploadFileSplit(s3Key, passThrough, {
-		queueSize: 10,
+	const { link, emailLink } = await storeExport({
+		key,
+		body: passThrough,
+		workerTaskId,
+		origin: `https://${mainSiteHost()}`,
 	});
-
-	// Generate a presigned URL (7-day expiry, rewritten to assets.pubpub.org)
-	const downloadUrl = await exportsClient.getPresignedUrl(s3Key);
 
 	if (workerTaskId) {
 		await updateWorkerTask({
 			id: workerTaskId,
-			body: { output: downloadUrl },
+			body: { output: link },
 		});
 	}
 
@@ -446,7 +445,7 @@ export const accountExportTask = async ({
 	try {
 		await sendAccountExportReadyEmail({
 			toEmail: user.email,
-			downloadUrl,
+			downloadUrl: emailLink,
 		});
 	} catch (emailError) {
 		console.error(
@@ -457,5 +456,5 @@ export const accountExportTask = async ({
 
 	console.log(`[accountExport] Export complete for user ${userId}`);
 
-	return downloadUrl;
+	return link;
 };

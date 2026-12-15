@@ -112,6 +112,7 @@ export const serviceEnv = {
 		...cachePurge,
 		...assets,
 		...archive,
+		'PRIVATE_EXPORTS_BUCKET',
 		'FIREBASE_SERVICE_ACCOUNT_BASE64',
 		'JWT_SIGNING_SECRET',
 		'AES_ENCRYPTION_KEY',

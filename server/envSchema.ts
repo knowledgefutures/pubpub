@@ -88,6 +88,10 @@ export const envSchema = z.object({
 	// ── S3 ─────────────────────────────────────────────────────────
 	AWS_ACCESS_KEY_ID: z.string().min(1).describe('AWS access key for S3 uploads'),
 	AWS_SECRET_ACCESS_KEY: z.string().min(1).describe('AWS secret key for S3 uploads'),
+	PRIVATE_EXPORTS_BUCKET: z
+		.string()
+		.optional()
+		.describe('Private S3 bucket (us-east-1) for account and community exports'),
 
 	// ── Backup ─────────────────────────────────────────────────────────
 	AWS_BACKUP_ACCESS_KEY_ID: z

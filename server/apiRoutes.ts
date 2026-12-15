@@ -27,6 +27,7 @@ import { router as orgRouter } from './org/api';
 import { router as orgInviteRouter } from './orgInvite/api';
 import { router as passwordResetRouter } from './passwordReset/api';
 import { router as platformAnalyticsRouter } from './platformAnalytics/api';
+import { router as privateExportRouter } from './privateExport/api';
 import { router as pubEdgeProposalRouter } from './pubEdgeProposal/api';
 import { router as pubHistoryRouter } from './pubHistory/api';
 import { router as reviewRouter } from './review/api';
@@ -66,6 +67,7 @@ const apiRouter = Router()
 	.use(orgInviteRouter)
 	.use(communityTemplateRouter)
 	.use(passwordResetRouter)
+	.use(privateExportRouter)
 	.use(pubEdgeProposalRouter)
 	.use(pubHistoryRouter)
 	.use(reviewRouter)

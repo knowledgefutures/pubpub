@@ -53,8 +53,12 @@ export const fetchPageRequests = async (
 	let count = 0;
 	let bytes = 0;
 	let active = 0;
+	let closed = false;
 	const waiting: (() => void)[] = [];
 
+	context.on('close', () => {
+		closed = true;
+	});
 	await context.routeWebSocket(/.*/, (ws) => ws.close());
 	await context.route('**/*', async (route) => {
 		const request = route.request();
@@ -76,6 +80,9 @@ export const fetchPageRequests = async (
 		}
 		active += 1;
 		try {
+			if (closed) {
+				throw new Error('Page closed');
+			}
 			const { accept } = request.headers();
 			const { body, contentType } = await fetcher.downloadPublicFile(request.url(), {
 				maxBytes: limits.fileBytes,

@@ -230,7 +230,7 @@ sync_db_password() (
 		sudo docker exec -i "$db" psql -q -v ON_ERROR_STOP=1 -U "$user" -d postgres >/dev/null
 	echo "db password synced for $user"
 )
-# The broker user's password follows CLOUDAMQP_URL, the same way; rabbitmqctl reads it from stdin.
+# The broker user's password follows CLOUDAMQP_URL; rabbitmqctl hangs reading stdin, so a shell reads it.
 sync_rabbitmq_password() (
 	local url="${VALUES[CLOUDAMQP_URL]:-}" userinfo user pw mq
 	[[ -n "$url" ]] || return 0
@@ -242,7 +242,7 @@ sync_rabbitmq_password() (
 	pw="${userinfo#*:}"
 	pw="$(printf '%b' "${pw//%/\\x}")"
 	[[ -n "$user" && -n "$pw" && "$pw" != "$userinfo" ]] || return 0
-	printf '%s\n' "$pw" | sudo docker exec -i "$mq" rabbitmqctl -q change_password "$user" >/dev/null
+	printf '%s\n' "$pw" | timeout 120 sudo docker exec -i "$mq" sh -c 'read -r pw; exec rabbitmqctl -q change_password "$1" "$pw"' sh "$user" >/dev/null
 	echo "rabbitmq password synced for $user"
 )
 sync_db_password

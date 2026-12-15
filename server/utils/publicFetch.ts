@@ -183,11 +183,21 @@ export const createPublicFetcher = ({
 			maxBytes,
 			timeoutMs,
 			maxRedirects = 3,
-			headers,
-		}: { maxBytes: number; timeoutMs: number; maxRedirects?: number; headers?: HeadersInit },
+			headers = {},
+		}: {
+			maxBytes: number;
+			timeoutMs: number;
+			maxRedirects?: number;
+			headers?: Record<string, string>;
+		},
 	) => {
 		const signal = AbortSignal.timeout(timeoutMs);
-		const { message } = await follow(input, { signal, headers }, ['https:'], maxRedirects);
+		const { message } = await follow(
+			input,
+			{ signal, headers: { 'user-agent': 'PubPub (+https://pubpub.org)', ...headers } },
+			['https:'],
+			maxRedirects,
+		);
 		if (message.statusCode !== 200) {
 			message.destroy();
 			throw new BadRequestError(new Error('Download failed'));

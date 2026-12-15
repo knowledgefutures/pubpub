@@ -16,7 +16,8 @@ import {
 	type ParsedConverterRequest,
 } from './protocol';
 
-const reservedNames = new Set(['metadata.json', 'converted.png']);
+const isReservedName = (name: string) =>
+	['metadata.json', 'converted.png'].includes(name) || /^(export[.-]|output\.)/.test(name);
 
 const statusFor: Record<ConversionErrorCode, number> = {
 	conversion_failed: 422,
@@ -121,7 +122,7 @@ const parseRequest = async (req: http.IncomingMessage) => {
 		if (typeof entry === 'string' || !fileNamePattern.test(entry.name)) {
 			throw new ConversionError('bad_request');
 		}
-		if (reservedNames.has(entry.name)) {
+		if (isReservedName(entry.name)) {
 			throw new ConversionError('bad_request');
 		}
 		return { name: entry.name, data: entry };
@@ -142,6 +143,12 @@ const namedFiles = (request: ParsedConverterRequest) => {
 		case 'bibliography':
 		case 'image':
 			return [request.file];
+		case 'export':
+			return [
+				request.document,
+				...(request.references ? [request.references] : []),
+				...request.media,
+			];
 		default:
 			return [];
 	}

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { citationStyles } from 'utils/citations';
 import { pandocFormatArray } from 'utils/import/formats';
 
 export const conversionErrorCodes = [
@@ -46,7 +47,10 @@ export const conversionErrorMessage = (code: ConversionErrorCode) => messages[co
 
 export const limits = {
 	requestBytes: 120 * 1024 * 1024,
-	files: 50,
+	files: 250,
+	exportMedia: 200,
+	exportMediaBytes: 80 * 1024 * 1024,
+	exportReferences: 5000,
 	mediaFiles: 500,
 	mediaBytes: 200 * 1024 * 1024,
 	fragments: 500,
@@ -110,6 +114,74 @@ export type FragmentConversion = (typeof fragmentConversions)[number];
 
 const fileName = z.string().regex(fileNamePattern);
 
+export const exportTargets = [
+	'docx',
+	'epub',
+	'markdown',
+	'odt',
+	'plain',
+	'jats_archiving',
+	'latex',
+	'json',
+] as const;
+export type ExportTarget = (typeof exportTargets)[number];
+
+/** Targets that embed images, which the worker fetches and sends along. */
+export const exportEmbedsMedia = (target: ExportTarget) =>
+	target === 'docx' || target === 'epub' || target === 'odt';
+
+const text = z.string().max(limits.metadataString);
+const optionalText = text.optional();
+
+/** Everything export passes to pandoc as metadata. */
+export const exportMetadataSchema = z
+	.object({
+		title: text,
+		author: z
+			.array(
+				z.union([
+					text,
+					z
+						.object({
+							surname: optionalText,
+							'given-names': optionalText,
+							email: optionalText,
+							orcid: optionalText,
+							affiliation: z.array(z.number().int().min(0)).max(100).optional(),
+						})
+						.strict(),
+				]),
+			)
+			.max(limits.metadataItems * 5),
+		date: z.object({ day: text, month: text, year: text }).strict().optional(),
+		journal: z
+			.object({
+				title: text,
+				pissn: optionalText,
+				eissn: optionalText,
+				'publisher-name': text,
+			})
+			.strict(),
+		copyright: z.object({ text, type: text, link: optionalText }).strict(),
+		affiliation: z
+			.array(z.object({ id: z.number().int().min(0), organization: text }).strict())
+			.max(limits.metadataItems * 5),
+		uri: text,
+		article: z
+			.object({
+				doi: optionalText,
+				'elocation-id': text,
+				issue: optionalText,
+				volume: optionalText,
+			})
+			.strict(),
+	})
+	.strict();
+
+export type ExportMetadata = z.infer<typeof exportMetadataSchema>;
+
+const citationStyle = z.string().refine((key) => citationStyles.some((style) => style.key === key));
+
 export const converterRequestSchema = z.discriminatedUnion('op', [
 	z
 		.object({
@@ -151,6 +223,17 @@ export const converterRequestSchema = z.discriminatedUnion('op', [
 				.max(limits.fragments),
 		})
 		.strict(),
+	z
+		.object({
+			op: z.literal('export'),
+			target: z.enum(exportTargets),
+			document: fileName,
+			references: fileName.optional(),
+			media: z.array(fileName).max(limits.exportMedia).default([]),
+			metadata: exportMetadataSchema,
+			citationStyle,
+		})
+		.strict(),
 ]);
 
 export type ConverterRequest = z.input<typeof converterRequestSchema>;
@@ -166,6 +249,7 @@ export const converterResultSchemas = {
 	bibliography: z.object({ references: cslItems }),
 	image: z.object({ file: fileName }),
 	fragments: z.object({ results: z.array(z.string().nullable()) }),
+	export: z.object({ file: fileName }),
 };
 
 export type ConverterResult<Op extends ConverterRequest['op']> = z.infer<

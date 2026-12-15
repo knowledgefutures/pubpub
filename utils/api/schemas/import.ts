@@ -51,7 +51,7 @@ export const importerFlagsSchema = z.object({
 export type ImporterFlags = (typeof importerFlagsSchema)['_input'];
 
 export const createImportTaskSchema = z.object({
-	sourceFiles: z.array(sourceFileSchema),
+	sourceFiles: z.array(sourceFileSchema).max(200),
 	importerFlags: importerFlagsSchema.default({}),
 });
 

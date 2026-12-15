@@ -7,12 +7,10 @@ import { isSuspiciousUploadKey } from 'server/spamTag/uploadScamKeywords';
 import { upsertSpamTag } from 'server/spamTag/userQueries';
 import { BadRequestError, ForbiddenError } from 'server/utils/errors';
 
+import { isOwnUploadKey } from './keys';
 import { getUploadPolicy } from './queries';
 
 const contentTypePattern = /^[\w.+-]+\/[\w.+-]+$/;
-
-const isOwnKey = (key: string, userId: string) =>
-	new RegExp(`^(_testing/)?c[^/]+(/p[^/]+)?/u${userId}/[^/]+$`).test(key);
 
 export const uploadPolicyRouteImplementation: AppRouteImplementation<
 	typeof contract.upload.policy
@@ -24,7 +22,7 @@ export const uploadPolicyRouteImplementation: AppRouteImplementation<
 	if (!contentTypePattern.test(query.contentType)) {
 		throw new BadRequestError(new Error('Invalid content type'));
 	}
-	if (!isOwnKey(query.key, user.id)) {
+	if (!isOwnUploadKey(query.key, user.id)) {
 		throw new BadRequestError(new Error('Invalid key'));
 	}
 	const uploadPolicy = getUploadPolicy(query);

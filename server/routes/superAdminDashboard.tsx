@@ -1347,6 +1347,7 @@ router.post('/api/superadmin/doi-redeposit', async (req, res, next) => {
 				...(options.limit && { limit: options.limit }),
 				...(checkOnly && { checkOnly: true }),
 			},
+			userId: req.user?.id,
 		});
 		return res.json(summarizeRedepositTask(task));
 	} catch (err) {

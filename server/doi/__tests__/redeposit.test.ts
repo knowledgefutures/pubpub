@@ -652,6 +652,7 @@ describe('superadmin API', () => {
 		expect(addWorkerTask).toHaveBeenCalledWith({
 			type: 'redepositDois',
 			input: { communityId: community.id, checkOnly: true },
+			userId: expect.any(String),
 		});
 		await agent
 			.post('/api/superadmin/doi-redeposit')

@@ -1,21 +1,16 @@
-import fs from 'fs';
-import path from 'path';
-
 import { uploadFileToAssetStore } from './assetStore';
 import { convertFileTypeIfNecessary } from './images';
-import { getFullPathsInDir } from './util';
 
-export const uploadExtractedMedia = async (tmpDirPath, mediaDirName = 'media') => {
-	const mediaPath = path.join(tmpDirPath, mediaDirName);
-	if (!fs.existsSync(mediaPath)) {
-		return [];
+/** Uploads media the converter pulled out of a document; `name` is how the document refers to it. */
+export const uploadExtractedMedia = async (media: { name: string; path: string }[]) => {
+	if (media.length) {
+		console.log('Uploading extracted media...');
 	}
-	console.log('Uploading extracted media...');
 	return Promise.all(
-		getFullPathsInDir(mediaPath).map(async (unconvertedFilePath) => {
-			const filePath = await convertFileTypeIfNecessary(unconvertedFilePath);
+		media.map(async ({ name, path }) => {
+			const filePath = await convertFileTypeIfNecessary(path);
 			const assetKey = await uploadFileToAssetStore(filePath);
-			return { assetKey, clientPath: unconvertedFilePath };
+			return { assetKey, clientPath: name };
 		}),
 	);
 };

@@ -1,4 +1,7 @@
+import { ConversionError } from 'converter/protocol';
 import fs from 'fs';
+import { Transform } from 'stream';
+import { pipeline } from 'stream/promises';
 
 import { assetsClient } from 'server/utils/s3';
 import { isProd } from 'utils/environment';
@@ -17,31 +20,44 @@ export const generateAssetKeyForFile = (filePath: string) => {
 	return `${folderName}/${randomness}${now}.${fileExtension}`;
 };
 
-const blockForAssetFile = (assetKey: string) =>
-	new Promise<void>(async (resolve, reject) => {
-		for (let i = 0; i < 5; i++) {
-			// biome-ignore lint/performance/noAwaitInLoops: shhhhhh
-			// biome-ignore lint/performance/noAwaitInLoops: <explanation>
-			const exists = await assetsClient.checkIfFileExists(assetKey);
-			if (exists) {
-				return resolve();
-			}
-			// biome-ignore lint/performance/noAwaitInLoops: shhhhhh
-			await sleep(1000);
+const blockForAssetFile = async (assetKey: string) => {
+	for (let i = 0; i < 5; i++) {
+		// biome-ignore lint/performance/noAwaitInLoops: waits for the upload to land
+		if (await assetsClient.checkIfFileExists(assetKey)) {
+			return;
 		}
-		return reject();
+		await sleep(1000);
+	}
+	throw new Error('Source file not found');
+};
+
+/** Bytes an import may still download. */
+export type ByteBudget = { remaining: number };
+
+const spending = (budget?: ByteBudget) =>
+	new Transform({
+		transform(chunk: Buffer, _, callback) {
+			if (budget) {
+				budget.remaining -= chunk.length;
+				if (budget.remaining < 0) {
+					callback(new ConversionError('too_large'));
+					return;
+				}
+			}
+			callback(null, chunk);
+		},
 	});
 
-export const downloadFileFromAssetStore = (assetKey: string, filePath: string) =>
-	new Promise(async (resolve, reject) => {
-		await blockForAssetFile(assetKey);
-		const writeStream = fs.createWriteStream(filePath);
-		const fileStream = await assetsClient.downloadFile(assetKey);
-		fileStream
-			.pipe(writeStream)
-			.on('error', (error) => reject(error))
-			.on('close', () => resolve(filePath));
-	});
+export const downloadFileFromAssetStore = async (
+	assetKey: string,
+	filePath: string,
+	budget?: ByteBudget,
+) => {
+	await blockForAssetFile(assetKey);
+	const fileStream = await assetsClient.downloadFile(assetKey);
+	await pipeline(fileStream, spending(budget), fs.createWriteStream(filePath));
+	return filePath;
+};
 
 export const uploadFileToAssetStore = async (filePath: string, givenAssetKey?: string) => {
 	const assetKey = givenAssetKey || generateAssetKeyForFile(filePath);

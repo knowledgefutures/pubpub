@@ -6,9 +6,11 @@ import type { PandocTarget } from 'utils/export/formats';
 import type { NotesData, PandocFlag, PubMetadata } from './types';
 
 import { emitPandocJson, fromProsemirror } from '@pubpub/prosemirror-pandoc';
-import { spawnSync } from 'child_process';
+import { ConversionError } from 'converter/protocol';
+import { runTool } from 'converter/run';
 import dateFormat from 'dateformat';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import YAML from 'yaml';
 
@@ -16,7 +18,6 @@ import { editorSchema, getReactedDocFromJson } from 'components/Editor';
 import { getPathToCslFileForCitationStyleKind } from 'server/utils/citations';
 import { normalizeOrcid } from 'utils/orcid';
 
-import { converterEnv } from '../../utils/converterEnv';
 import { rules } from '../import/rules';
 import {
 	getPandocNotesById,
@@ -184,15 +185,23 @@ const reactPubDoc = (options: ExportWithPandocOptions) => {
 	);
 };
 
-const callPandoc = (pandocJson: object, args: string[]) => {
-	const proc = spawnSync('pandoc', ['+RTS', '-M2g', '-RTS', ...args], {
-		input: JSON.stringify(pandocJson),
-		env: converterEnv(),
-		maxBuffer: 1024 * 1024 * 25,
-		timeout: 5 * 60 * 1000,
-		killSignal: 'SIGKILL',
-	});
-	return { error: proc.stderr.toString(), success: proc.status === 0 };
+const callPandoc = async (pandocJson: object, args: string[]) => {
+	const home = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'export-'));
+	try {
+		const result = await runTool('pandoc', ['+RTS', '-M2g', '-RTS', ...args], {
+			cwd: home,
+			stdin: JSON.stringify(pandocJson),
+			timeoutMs: 5 * 60 * 1000,
+			label: 'export pandoc',
+		});
+		if (!result.ok) {
+			throw new ConversionError(
+				result.reason === 'timed_out' ? 'timed_out' : 'conversion_failed',
+			);
+		}
+	} finally {
+		await fs.promises.rm(home, { recursive: true, force: true });
+	}
 };
 
 type ExportWithPandocOptions = {
@@ -223,10 +232,7 @@ export const exportWithPandoc = async (options: ExportWithPandocOptions) => {
 	}).asNode();
 	const pandocAst = runTransforms(preTransformedPandocAst);
 	const pandocJson = emitPandocJson(pandocAst);
-	const { error, success } = callPandoc(pandocJson, pandocArgs);
-	if (!success) {
-		throw new Error(error);
-	}
+	await callPandoc(pandocJson, pandocArgs);
 	// At this point, pandoc has written the document to our temp file. Here
 	// we do some additional post-processing.
 	if (pandocTarget === 'jats_archiving') {

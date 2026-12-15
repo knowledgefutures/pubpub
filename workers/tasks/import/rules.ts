@@ -30,13 +30,12 @@ const {
 	prosemirrorTableTransformer,
 } = transformers;
 
+// Export only: import converts its fragments through resources.fragments.
 const {
 	getPandocDocForHtmlString,
 	htmlStringToPandocBlocks,
 	htmlStringToPandocInline,
-	pandocBlocksToHtmlString,
 	pandocInlineToPlainString,
-	pandocInlineToHtmlString,
 } = pandocUtils;
 
 const rules = new RuleSet(editorSchema);
@@ -209,10 +208,10 @@ rules.toProsemirrorNode('Underline', pandocPassThroughTransformer);
 // Anything in quotation marks is its own node, to Pandoc
 rules.toProsemirrorNode('Quoted', pandocQuotedTransformer);
 
-rules.toProsemirrorNode('RawBlock', (node, { transform }) => {
+rules.toProsemirrorNode('RawBlock', (node, { transform, resources }) => {
 	const { format, content } = node;
 	if (format === 'html') {
-		const pandocAst = htmlStringToPandocBlocks(content);
+		const pandocAst = resources.fragments.htmlToBlocks(content);
 		return transform(pandocAst).asArray();
 	}
 	return {
@@ -221,10 +220,10 @@ rules.toProsemirrorNode('RawBlock', (node, { transform }) => {
 	};
 });
 
-rules.toProsemirrorNode('RawInline', (node, { transform }) => {
+rules.toProsemirrorNode('RawInline', (node, { transform, resources }) => {
 	const { format, content } = node;
 	if (format === 'html') {
-		const pandocAst = htmlStringToPandocInline(content);
+		const pandocAst = resources.fragments.htmlToInlines(content);
 		return transform(pandocAst).asArray();
 	}
 	if (format === 'tex') {
@@ -251,7 +250,7 @@ rules.toProsemirrorNode('Image', (node, { resources }) => {
 		attrs: {
 			id: node.attr.identifier,
 			url: resources.image(node.target.url),
-			caption: pandocInlineToHtmlString(node.content),
+			caption: resources.fragments.inlinesToHtml(node.content),
 			align: 'full',
 		},
 	};
@@ -289,7 +288,8 @@ rules.transform('Cite', 'citation', {
 		const { citations } = node;
 		return citations.map((citation) => {
 			const { structuredValue, unstructuredValue } = resources.citation(citation.citationId);
-			const customLabel = node.content.length && pandocInlineToPlainString(node.content);
+			const customLabel =
+				node.content.length && resources.fragments.inlinesToPlain(node.content);
 			const customLabelAttrs = customLabel ? { customLabel } : {};
 			return {
 				type: 'citation',
@@ -324,12 +324,12 @@ rules.transform('Cite', 'citation', {
 });
 
 rules.transform('Note', 'footnote', {
-	toProsemirrorNode: (node, { count }) => {
+	toProsemirrorNode: (node, { count, resources }) => {
 		const { content } = node;
 		return {
 			type: 'footnote',
 			attrs: {
-				value: pandocBlocksToHtmlString(content),
+				value: resources.fragments.blocksToHtml(content),
 				count: 1 + count('Note'),
 			},
 		};

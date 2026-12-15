@@ -26,6 +26,7 @@ const statusFor: Record<ConversionErrorCode, number> = {
 	busy: 503,
 	bad_request: 400,
 	unavailable: 503,
+	wrong_file_type: 422,
 };
 
 class Semaphore {

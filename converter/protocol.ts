@@ -10,6 +10,7 @@ export const conversionErrorCodes = [
 	'busy',
 	'bad_request',
 	'unavailable',
+	'wrong_file_type',
 ] as const;
 
 export type ConversionErrorCode = (typeof conversionErrorCodes)[number];
@@ -22,6 +23,7 @@ const messages: Record<ConversionErrorCode, string> = {
 	busy: 'The converter is busy. Please try again in a few minutes.',
 	bad_request: 'The file could not be converted.',
 	unavailable: 'The converter is unavailable. Please try again later.',
+	wrong_file_type: "The file's contents don't match its type.",
 };
 
 export const isConversionErrorCode = (value: unknown): value is ConversionErrorCode =>

@@ -118,6 +118,10 @@ const resolveDirectiveValue = async (value, context) => {
 					return existingAssetUrl;
 				}
 				const assetKey = await uploadFileToAssetStore(tmpPath);
+				if (!assetKey) {
+					console.warn(`warning: ${pathLike} does not match its file type`);
+					return null;
+				}
 				const url = getUrlForAssetKey(assetKey);
 				assetUrlForTmpPath[tmpPath] = url;
 				return url;

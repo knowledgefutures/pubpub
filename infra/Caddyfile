@@ -13,10 +13,10 @@
     }
     encode gzip
     route {
-        # Only requests carrying ORIGIN_AUTH_SECRET, and local ones; with it unset, only local ones.
+        # Only requests carrying ORIGIN_AUTH_SECRET, and ones from inside this container; with it unset, only the latter.
         @unauthorized {
             not expression `{env.ORIGIN_AUTH_SECRET} != "" && {http.request.header.X-Pubpub-Origin-Auth} == {env.ORIGIN_AUTH_SECRET}`
-            not remote_ip 127.0.0.0/8 172.16.0.0/12
+            not remote_ip 127.0.0.0/8 ::1
         }
         respond @unauthorized "Forbidden" 403
         request_header -X-Pubpub-Origin-Auth

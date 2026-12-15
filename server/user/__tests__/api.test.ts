@@ -8,6 +8,7 @@ const autofillEmail = `${crypto.randomUUID()}@gmail.com`;
 const restrictedEmail = `${crypto.randomUUID()}@gmail.com`;
 const delayedHoneypotEmail = `${crypto.randomUUID()}@gmail.com`;
 const spamEmail = `${crypto.randomUUID()}@gmail.com`;
+const disposableEmail = `${crypto.randomUUID()}@mail.kosave.com`;
 
 const models = modelize`
     User user {}
@@ -38,6 +39,12 @@ const models = modelize`
 	Signup spamSignup {
 		email: ${spamEmail}
 		hash: "hash-spam"
+		completed: false
+		count: 1
+	}
+	Signup disposableSignup {
+		email: ${disposableEmail}
+		hash: "hash-disposable"
 		completed: false
 		count: 1
 	}
@@ -88,6 +95,24 @@ describe('/api/users', () => {
 			.expect(201);
 		const createdUser = await User.findOne({ where: { email } });
 		expect(createdUser?.isSuperAdmin).toEqual(false);
+	});
+
+	it('refuses to create an account with a disposable email address', async () => {
+		const { disposableSignup } = models;
+		const agent = await login();
+		const res = await agent
+			.post('/api/users')
+			.send({
+				email: disposableSignup.email,
+				hash: disposableSignup.hash,
+				firstName: 'Throw',
+				lastName: 'Away',
+				password: 'oh!',
+			})
+			.expect(400);
+		expect(res.body).toEqual('Please sign up with a permanent email address.');
+		const createdUser = await User.findOne({ where: { email: disposableSignup.email } });
+		expect(createdUser).toBeNull();
 	});
 
 	it('does not allow existing users to make themselves a superadmin', async () => {

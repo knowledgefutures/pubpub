@@ -3,6 +3,7 @@ import type { OIDCUserInfo } from './oidc.server';
 import { Op } from 'sequelize';
 
 import { User } from 'server/models';
+import { DisposableEmailError, isDisposableEmail } from 'server/utils/disposableEmail';
 import { slugifyString } from 'utils/strings';
 
 import { OIDC_ROLE_CLAIM } from './oidc.server';
@@ -36,6 +37,10 @@ export async function provisionLocalUser(
 			await existing.update({ isSuperAdmin });
 		}
 		return existing;
+	}
+
+	if (isDisposableEmail(userInfo.email)) {
+		throw new DisposableEmailError();
 	}
 
 	const firstName = (userInfo.given_name || userInfo.name || 'New').trim();

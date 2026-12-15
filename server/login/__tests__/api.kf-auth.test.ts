@@ -185,4 +185,24 @@ describe('/api/login (kf-auth handshake)', () => {
 		expect(after).not.toBeNull();
 		expect(after!.email).toBe(newEmail);
 	});
+
+	it('returns 403 and creates no user when the email is disposable', async () => {
+		const newId = crypto.randomUUID();
+		vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+			jsonResponse({ verified: true, userId: newId }),
+		);
+
+		const server = __appImmutableListenOnly.listen();
+		try {
+			const res = await supertest(server)
+				.post('/api/login')
+				.send({ email: `${newId}@kosave.com`, password: 'sha3-hex' })
+				.expect(403);
+			expect(res.body).toBe('Please sign up with a permanent email address.');
+		} finally {
+			server.close();
+		}
+
+		expect(await User.findOne({ where: { id: newId } })).toBeNull();
+	});
 });

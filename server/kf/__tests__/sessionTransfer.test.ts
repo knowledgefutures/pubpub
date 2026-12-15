@@ -4,6 +4,7 @@ import supertest from 'supertest';
 import { vi } from 'vitest';
 
 import { sequelize } from 'server/sequelize';
+import { DisposableEmailError } from 'server/utils/disposableEmail';
 import { modelize, setup } from 'stubstub';
 
 import { router } from '../api';
@@ -127,6 +128,15 @@ describe('login routes', () => {
 		await supertest(app).get('/auth/login').set('Host', customDomain);
 		const state = buildAuthorizeUrl.mock.lastCall![0];
 		expect(decryptPayload(state).h).toBe(customDomain);
+	});
+
+	it('refuses to sign in a new user with a disposable email address', async () => {
+		provisionLocalUser.mockRejectedValueOnce(new DisposableEmailError());
+		const res = await supertest(app)
+			.get('/auth/callback')
+			.query({ code: 'c', state: stateFor('demo.pubpub.org') });
+		expect(res.status).toBe(400);
+		expect(res.text).toBe('Please sign up with a permanent email address.');
 	});
 
 	it('never sends a session token to an unknown host', async () => {

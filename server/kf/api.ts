@@ -20,6 +20,7 @@ import { promisify } from 'util';
 
 import { Community, User } from 'server/models';
 import { getKfAccountSummary, getKfAccountUsage } from 'server/org/kfQueries';
+import { DisposableEmailError } from 'server/utils/disposableEmail';
 import { logout } from 'server/utils/logout';
 import { getHashedUserId } from 'utils/caching/getHashedUserId';
 import { isDevelopment, isDuqDuq, isProd } from 'utils/environment';
@@ -182,6 +183,9 @@ router.get('/auth/callback', async (req: any, res: any) => {
 		}
 		return res.redirect(returnTo);
 	} catch (err: any) {
+		if (err instanceof DisposableEmailError) {
+			return res.status(400).send(err.message);
+		}
 		console.error('OIDC callback error:', err);
 		const detail = isDuqDuq() ? ` (${err?.message || err})` : '';
 		return res.status(500).send(`Login failed. Please try again.${detail}`);

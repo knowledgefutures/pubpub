@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { getCommunityIdsFromOrgMemberships } from 'server/orgMember/queries';
 import { verifyCaptchaPayload } from 'server/utils/captcha';
+import { DISPOSABLE_EMAIL_MESSAGE, isDisposableEmail } from 'server/utils/disposableEmail';
 import { BadRequestError, NotFoundError } from 'server/utils/errors';
 import { handleHoneypotTriggered, isHoneypotFilled } from 'server/utils/honeypot';
 import { wrap } from 'server/wrap';
@@ -63,6 +64,9 @@ router.post('/api/users', async (req, res) => {
 		const ok = await verifyCaptchaPayload(req.body.altcha);
 		if (!ok) {
 			return res.status(400).json('Please complete the verification and try again.');
+		}
+		if (isDisposableEmail(req.body.email)) {
+			return res.status(400).json(DISPOSABLE_EMAIL_MESSAGE);
 		}
 		const { altcha, _honeypot, _passwordHoneypot, _formStartedAtMs, ...body } = { ...req.body };
 		const fastHoneypotSignal = getFastHoneypotSignal({

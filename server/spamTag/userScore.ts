@@ -3,6 +3,7 @@ import type { DocJson, Maybe } from 'types';
 
 import { isUserAffiliatedWithAnyCommunity } from 'server/community/queries';
 import { type SpamTag, ThreadComment, type User } from 'server/models';
+import { isDisposableEmail } from 'server/utils/disposableEmail';
 
 import { extractLinksFromContent, extractUrlsFromString } from './commentSpam';
 import { containsLink, matchesCommentSpamTemplate } from './contentAnalysis';
@@ -77,18 +78,6 @@ const GAMBLING_URL_PATTERNS = [
 	/\b(?:win|bet|club|game|play|sport)\d{2,3}\b/i,
 	/\.(?:bet|casino|poker|games)\b/i,
 ];
-
-const DISPOSABLE_EMAIL_DOMAINS = new Set([
-	'mailto.plus',
-	'rustyload.com',
-	'kvegg.com',
-	'pariag.com',
-	'fenxz.com',
-	'alexida.com',
-	'cmhvzylmfc.com',
-	'gghs96.org',
-	'comfythings.com',
-]);
 
 const SPAM_SLUG_PATTERNS = [
 	/^\d{2,3}(?:win|bet|game|play)/i,
@@ -353,10 +342,7 @@ const spamSignals: SpamSignal[] = [
 	{
 		name: 'disposable-email',
 		score: 2,
-		test: (ctx) => {
-			const domain = ctx.user.email?.split('@')[1]?.toLowerCase();
-			return DISPOSABLE_EMAIL_DOMAINS.has(domain);
-		},
+		test: (ctx) => isDisposableEmail(ctx.user.email),
 		evidence: (ctx) => [ctx.user.email],
 	},
 	{

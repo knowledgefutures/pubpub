@@ -13,7 +13,8 @@
 		"workers/**/*",
 		"facets/**/*",
 		"deposit/**/*",
-		"pubstash/**/*"
+		"pubstash/**/*",
+		"converter/**/*"
 	],
 	"exclude": [
 		"../**/__tests__/**/*",

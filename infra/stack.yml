@@ -31,7 +31,7 @@ services:
             # Reuse the existing env var name, but point it at the in-swarm broker:
             CLOUDAMQP_URL: 'amqp://appuser:apppassword@rabbitmq:5672/appvhost'
         cap_drop: [ALL]
-        networks: [appnet]
+        networks: [appnet, convnet]
         depends_on: [db] # note: ignored by swarm, fix later?
         healthcheck:
             test:
@@ -66,7 +66,7 @@ services:
             CLOUDAMQP_URL: 'amqp://appuser:apppassword@rabbitmq:5672/appvhost'
         command: ['pnpm', 'run', 'workers-prod']
         cap_drop: [ALL]
-        networks: [appnet]
+        networks: [appnet, convnet]
         deploy:
             replicas: 2
             resources:
@@ -187,9 +187,61 @@ services:
                     memory: 512M
             restart_policy:
                 condition: on-failure
+
+    # Runs pandoc and the image tools. Gets no app values and reaches nothing.
+    converter:
+        image: ghcr.io/knowledgefutures/pubpub:${IMAGE_TAG}
+        environment:
+            NODE_ENV: production
+            NODE_PATH: './dist/server/client:./dist/server:./dist'
+            HOME: /tmp
+            PORT: '8080'
+            MAX_CONCURRENCY: '2'
+        command: ['node', '--enable-source-maps', 'dist/server/converter/main.js']
+        user: '65534:65534'
+        read_only: true
+        cap_drop: [ALL]
+        volumes:
+            - type: tmpfs
+              target: /tmp
+              tmpfs:
+                  size: 1073741824
+        networks: [convnet]
+        healthcheck:
+            test:
+                - CMD-SHELL
+                - 'curl -sf http://127.0.0.1:8080/health || exit 1'
+            interval: 15s
+            timeout: 5s
+            retries: 3
+            start_period: 15s
+        deploy:
+            replicas: 2
+            update_config:
+                parallelism: 1
+                delay: 5s
+                order: start-first
+                failure_action: rollback
+            rollback_config:
+                parallelism: 1
+                order: stop-first
+            resources:
+                limits:
+                    cpus: '2'
+                    memory: 4G
+                    pids: 256
+                reservations:
+                    memory: 256M
+            restart_policy:
+                condition: any
+
 networks:
     appnet:
         driver: overlay
+    # App and worker reach the converter here; it has no other network.
+    convnet:
+        driver: overlay
+        internal: true
     dbaccess:
         driver: overlay
         attachable: true

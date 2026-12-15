@@ -78,14 +78,14 @@ describe('while IMPORT_EXPORT_PAUSED is set', () => {
 
 	it('refuses to start an import or export', async () => {
 		setEnv('IMPORT_EXPORT_PAUSED', true);
-		const agent = await login(models.user);
+		const agent = await login(models.owner);
 		await agent.post('/api/import').send({ sourceFiles: [] }).expect(503);
 		await agent.post('/api/export').send({}).expect(503);
 	});
 
 	it('still reports on a task', async () => {
 		setEnv('IMPORT_EXPORT_PAUSED', true);
-		const agent = await login(models.user);
+		const agent = await login(models.owner);
 		await agent.get(`/api/workerTasks?workerTaskId=${importTask.id}`).expect(201);
 	});
 });

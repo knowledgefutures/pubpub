@@ -128,7 +128,7 @@ describe.skipIf(!existsSync(chromiumPath))('a page being printed', () => {
 	afterAll(async () => {
 		await browser?.close();
 		server?.close();
-	});
+	}, 30_000);
 
 	const open = async (body: string, fetcher?: Parameters<typeof newPageContext>[1]) => {
 		const context = await newPageContext(browser, fetcher);
@@ -326,7 +326,7 @@ describe.skipIf(!certificate)('a redirect from an https address', () => {
 		https.globalAgent.options.ca = trusted;
 		await browser?.close();
 		[redirector, plain, privateServer].forEach((server) => server?.close());
-	});
+	}, 30_000);
 
 	it('is followed to a public https address', () => {
 		expect(loaded).toEqual(['to-public']);

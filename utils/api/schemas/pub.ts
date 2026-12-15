@@ -331,6 +331,5 @@ export const pandocOutputSchema = z.object({
 	rawMetadata: z.record(z.any()).optional(),
 	doc: docJsonSchema,
 	warnings: z.array(z.any()),
-	pandocErrorOutput: z.string(),
 	proposedMetadata: z.record(z.any()), // satisfies z.ZodType<ProposedMetadata>,
 });

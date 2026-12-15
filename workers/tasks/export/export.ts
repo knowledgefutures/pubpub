@@ -45,7 +45,7 @@ export const exportTask = async ({ exportId }: { exportId: string }) => {
 		const staticHtml = await renderStaticHtml(staticHtmlOptions);
 		if (pagedTarget) {
 			const { communityId } = pubMetadata;
-			url = (await exportWithPaged(staticHtml, { communityId, pubId })).url;
+			url = await exportWithPaged(staticHtml, { communityId, pubId });
 		} else {
 			await writeToFile(staticHtml, tmpFile);
 		}

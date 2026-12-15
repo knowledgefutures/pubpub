@@ -42,7 +42,7 @@ describe('env for a service that gets only some values', () => {
 
 	it('requires the values a service is listed for', async () => {
 		vi.resetModules();
-		vi.stubEnv('PUBPUB_SERVICE', 'pubstash');
+		vi.stubEnv('PUBPUB_SERVICE', 'worker');
 		vi.stubEnv('AWS_ACCESS_KEY_ID', undefined);
 		const env = await loadEnv();
 		expect(() => env.NODE_ENV).toThrow('Environment validation failed');

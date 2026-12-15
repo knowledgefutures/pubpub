@@ -43,13 +43,39 @@ export function apiFetchRaw(path: string, opts?: RequestInit): Promise<Response>
 	});
 }
 
+/** Thrown for a 503, and for a failed response whose body is not JSON. */
+export class ApiFetchError extends Error {
+	readonly status: number;
+
+	constructor(status: number, message: string) {
+		super(message);
+		this.name = 'ApiFetchError';
+		this.status = status;
+	}
+}
+
+const parseJson = (text: string) => {
+	try {
+		return JSON.parse(text);
+	} catch {
+		return undefined;
+	}
+};
+
 export const apiFetch = ((path, opts) => {
 	return apiFetchRaw(path, opts).then(async (response) => {
 		if (!response.ok) {
-			const err = await response.json();
+			const err = parseJson(await response.text());
 
 			if (response.status === 423 && err?.error === 'readOnly') {
 				window.dispatchEvent(new CustomEvent('pubpub:readOnly'));
+			}
+			if (err === undefined || response.status === 503) {
+				const message =
+					typeof err?.error === 'string'
+						? err.error
+						: `Request failed with status ${response.status}`;
+				throw new ApiFetchError(response.status, message);
 			}
 			throw err;
 		}

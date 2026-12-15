@@ -44,6 +44,9 @@ export const envSchema = z.object({
 	// }),
 	FORCE_BASE_PUBPUB: booleanish.describe('Force the base PubPub site in development/QubQub mode'),
 	PUBPUB_READ_ONLY: booleanish.describe('Enable read-only mode, disabling all mutations'),
+	IMPORT_EXPORT_PAUSED: booleanish.describe(
+		'Show a maintenance notice in place of document import and export',
+	),
 	DISABLE_SSL_REDIRECT: booleanish.describe('Disable automatic HTTP → HTTPS redirect'),
 
 	// ── Database ─────────────────────────────────────────────────────────

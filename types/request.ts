@@ -39,6 +39,8 @@ export type LocationData = {
 	isDashboard: boolean;
 	appCommit: string;
 	turnstileSiteKey?: string;
+	/** Document import and export are paused for maintenance (IMPORT_EXPORT_PAUSED) */
+	isImportExportPaused?: boolean;
 };
 
 export type ScopeData = {

@@ -12,6 +12,10 @@ import {
 } from '@blueprintjs/core';
 
 import { apiFetch } from 'client/utils/apiFetch';
+import { isImportExportUnavailableError } from 'client/utils/importExportPause';
+import ImportExportPausedNotice, {
+	useIsImportExportPaused,
+} from 'components/ImportExportPausedNotice/ImportExportPausedNotice';
 import { usePageContext } from 'utils/hooks';
 
 import './exportCollectionButton.scss';
@@ -71,6 +75,8 @@ export const ExportCollectionButton = ({ pastExports: initialExports, ftpTargets
 	const [warning, setWarning] = useState<React.ReactNode | null>(null);
 	const [selectedFtpTargetIds, setSelectedFtpTargetIds] = useState<Set<string>>(new Set());
 	const [historyOpen, setHistoryOpen] = useState(false);
+	const [wasRefusedAsUnavailable, setWasRefusedAsUnavailable] = useState(false);
+	const isPaused = useIsImportExportPaused() || wasRefusedAsUnavailable;
 	const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 	const pollErrorCountRef = useRef(0);
 
@@ -181,6 +187,12 @@ export const ExportCollectionButton = ({ pastExports: initialExports, ftpTargets
 					);
 				}
 			} catch (e: any) {
+				if (isImportExportUnavailableError(e)) {
+					clearPoll();
+					setActiveWorkerTaskId(null);
+					setWasRefusedAsUnavailable(true);
+					return;
+				}
 				// Stop polling if task is definitively not found
 				if (e?.error === 'WorkerTask not found') {
 					clearPoll();
@@ -231,6 +243,10 @@ export const ExportCollectionButton = ({ pastExports: initialExports, ftpTargets
 			setExports((prev) => [newExport, ...prev]);
 			setActiveWorkerTaskId(response.workerTaskId);
 		} catch (e: any) {
+			if (isImportExportUnavailableError(e)) {
+				setWasRefusedAsUnavailable(true);
+				return;
+			}
 			const msg =
 				e instanceof Error ? e.message : 'Something went wrong, please try again later.';
 			setError(msg);
@@ -240,10 +256,11 @@ export const ExportCollectionButton = ({ pastExports: initialExports, ftpTargets
 	}, [activeCollection, selectedFtpTargetIds]);
 
 	const hasInProgress = exports.some((e) => e.isProcessing);
-	const isButtonDisabled = isRequesting || hasInProgress || !activeCollection;
+	const isButtonDisabled = isPaused || isRequesting || hasInProgress || !activeCollection;
 
 	return (
 		<div className="export-collection-button-component">
+			{isPaused && <ImportExportPausedNotice className="paused-notice" />}
 			<div className="export-controls">
 				<Button
 					disabled={isButtonDisabled}

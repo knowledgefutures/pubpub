@@ -16,6 +16,7 @@ All environment variables used by PubPub, with types, defaults, and descriptions
 | `PUBPUB_LOCAL_COMMUNITY` | string | No | — | Slug of the community to proxy in local dev (e.g. "stanford-jblp") |
 | `FORCE_BASE_PUBPUB` | boolean | No | `false` | Force the base PubPub site in development/QubQub mode |
 | `PUBPUB_READ_ONLY` | boolean | No | `false` | Enable read-only mode, disabling all mutations |
+| `IMPORT_EXPORT_PAUSED` | boolean | No | `false` | Show a maintenance notice in place of document import and export |
 | `DISABLE_SSL_REDIRECT` | boolean | No | `false` | Disable automatic HTTP → HTTPS redirect |
 | `DATABASE_URL` | string | **Yes** | — | Primary PostgreSQL connection URL |
 | `DATABASE_READ_REPLICA_1_URL` | string | No | — | PostgreSQL read-replica 1 URL |

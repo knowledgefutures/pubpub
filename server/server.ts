@@ -39,6 +39,7 @@ import { RAW_BODY_PATHS } from './kf/consoleToken';
 import { communityBanGuard } from './middleware/communityBanGuard';
 import { deduplicateSlash } from './middleware/deduplicateSlash';
 import { kfSessionCheckMiddleware } from './middleware/kfSessionCheck';
+import { rateLimitMiddleware } from './middleware/rateLimits';
 import { blocklistMiddleware } from './utils/blocklist';
 
 import './hooks';
@@ -331,6 +332,7 @@ appRouter.use((req, res, next) => {
 	res.on('error', logger);
 	next();
 });
+appRouter.use(rateLimitMiddleware());
 /* ------------------------- */
 /* Create ts-rest api routes */
 /* ------------------------- */

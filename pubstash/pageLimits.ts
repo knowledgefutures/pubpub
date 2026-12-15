@@ -5,11 +5,12 @@ import { createPublicFetcher } from 'server/utils/publicFetch';
 // The paged.js polyfill is loaded from the CDN. Pin a known-good version.
 export const PAGEDJS_POLYFILL = 'https://unpkg.com/pagedjs@0.4.3/dist/paged.polyfill.js';
 
+// paged.js loads every font in the export's fonts.css, about 950 files.
 export const requestLimits = {
-	count: 500,
-	parallel: 8,
+	count: 2500,
+	parallel: 16,
 	fileBytes: 30_000_000,
-	totalBytes: 200_000_000,
+	totalBytes: 300_000_000,
 	timeoutMs: 30_000,
 };
 
@@ -17,6 +18,7 @@ export const requestLimits = {
 export const launchOptions = (executablePath: string): LaunchOptions => ({
 	executablePath,
 	headless: true,
+	// Docker's default seccomp profile blocks the namespaces Chromium's sandbox needs.
 	chromiumSandbox: false,
 	proxy: { server: 'http://127.0.0.1:9' },
 	args: [

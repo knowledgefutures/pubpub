@@ -52,6 +52,7 @@ All environment variables used by PubPub, with types, defaults, and descriptions
 | `DATACITE_DEPOSIT_URL` | string | No | — | DataCite DOI deposit endpoint URL |
 | `CLOUDAMQP_URL` | string | No | — | CloudAMQP (RabbitMQ) connection URL |
 | `CONVERTER_URL` | string | No | — | Document converter URL. Defaults to http://converter:8080 in production; unset elsewhere, it runs in-process |
+| `CONVERTER_ACCESS_KEY` | string | No | — | Key the app and worker send to the converter, which is given only its SHA-256 |
 | `ZOTERO_CLIENT_KEY` | string | No | — | Zotero OAuth1 consumer key |
 | `ZOTERO_CLIENT_SECRET` | string | No | — | Zotero OAuth1 consumer secret |
 | `FASTLY_SERVICE_ID_PROD` | string | No | — | Fastly service ID for production |

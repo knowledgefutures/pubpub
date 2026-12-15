@@ -1,6 +1,7 @@
 import type http from 'http';
 import type { AddressInfo } from 'net';
 
+import { createHash } from 'crypto';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
@@ -196,5 +197,43 @@ describe('convertBibliography', () => {
 		);
 		const references = await convertBibliography(bib, 'biblatex');
 		expect(references).toMatchObject([{ id: 'knuth', type: 'book' }]);
+	});
+});
+
+describe('converter access key', () => {
+	const key = 'k'.repeat(40);
+	const keySha256 = createHash('sha256').update(key).digest('hex');
+	let server: http.Server;
+	let url: string;
+
+	beforeAll(async () => {
+		server = createConverterServer({ accessKeySha256: keySha256 });
+		await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+		url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+	});
+
+	afterAll(() => new Promise((resolve) => server.close(resolve)));
+
+	const post = (authorization?: string) =>
+		fetch(`${url}/convert`, {
+			method: 'POST',
+			body: new FormData(),
+			headers: authorization ? { authorization } : undefined,
+		}).then(async (response) => ({ status: response.status, body: await response.text() }));
+
+	it('refuses calls without the key', async () => {
+		const refused = { status: 401, body: '{"error":"unavailable"}' };
+		expect(await post()).toEqual(refused);
+		expect(await post('Bearer wrong')).toEqual(refused);
+		expect(await post(key)).toEqual(refused);
+	});
+
+	it('takes calls with the key', async () => {
+		expect((await post(`Bearer ${key}`)).status).toBe(400);
+		expect((await fetch(`${url}/health`)).status).toBe(200);
+	});
+
+	it('refuses a hash that is not one', () => {
+		expect(() => createConverterServer({ accessKeySha256: 'abc' })).toThrow();
 	});
 });

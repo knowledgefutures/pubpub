@@ -164,6 +164,11 @@ export const envSchema = z.object({
 		.describe(
 			'Document converter URL. Defaults to http://converter:8080 in production; unset elsewhere, it runs in-process',
 		),
+	CONVERTER_ACCESS_KEY: z
+		.string()
+		.min(32)
+		.optional()
+		.describe('Key the app and worker send to the converter, which is given only its SHA-256'),
 
 	// ── Zotero ──────────────────────────────────────────────────────────
 	ZOTERO_CLIENT_KEY: z.string().describe('Zotero OAuth1 consumer key'),

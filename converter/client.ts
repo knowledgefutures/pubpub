@@ -84,6 +84,9 @@ const send = async (request: ConverterRequest, files: InputFile[], timeoutMs: nu
 		return await fetch(`${await converterUrl()}/convert`, {
 			method: 'POST',
 			body: form,
+			headers: env.CONVERTER_ACCESS_KEY
+				? { authorization: `Bearer ${env.CONVERTER_ACCESS_KEY}` }
+				: undefined,
 			signal: AbortSignal.timeout(timeoutMs),
 		});
 	} catch (err) {

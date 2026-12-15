@@ -3,6 +3,7 @@ import http from 'node:http';
 import * as Sentry from '@sentry/node';
 import { type Browser, chromium } from 'playwright-core';
 
+import { scrubbedReportOptions } from 'utils/scrubErrorReport';
 import { sentryDsn } from 'utils/sentryDsn';
 
 import { launchOptions, newPageContext, PAGEDJS_POLYFILL, withScriptPolicy } from './pageLimits';
@@ -17,7 +18,7 @@ if (process.env.NODE_ENV === 'production') {
 		environment: process.env.PUBPUB_PRODUCTION === 'true' ? 'prod' : 'dev',
 		release: process.env.HEROKU_SLUG_COMMIT,
 		tracesSampleRate: 0.1,
-		integrations: [new Sentry.Integrations.Http({ tracing: true })],
+		...scrubbedReportOptions([new Sentry.Integrations.Http({ tracing: true })]),
 		serverName: 'pubstash',
 	});
 }

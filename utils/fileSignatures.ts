@@ -78,9 +78,11 @@ const typesForExtension: Record<string, SniffedType[]> = {
 	json: ['text'],
 };
 
+const normalizeExtension = (extension: string) => extension.toLowerCase().replace(/^\./, '');
+
 /** Whether a file's bytes match what its extension says it is. */
 export const matchesExtension = (bytes: Uint8Array, extension: string) => {
-	const allowed = typesForExtension[extension.toLowerCase().replace(/^\./, '')];
+	const allowed = typesForExtension[normalizeExtension(extension)];
 	return !!allowed && allowed.includes(sniffFileType(bytes));
 };
 
@@ -90,4 +92,35 @@ export const imageMimeTypes: Partial<Record<SniffedType, string>> = {
 	gif: 'image/gif',
 	webp: 'image/webp',
 	svg: 'image/svg+xml',
+};
+
+const mimeTypes: Partial<Record<SniffedType, string>> = {
+	...imageMimeTypes,
+	bmp: 'image/bmp',
+	tiff: 'image/tiff',
+	pdf: 'application/pdf',
+};
+
+// Zip and text files take their type from the extension they were checked against.
+const mimeTypesForExtension: Record<string, string> = {
+	docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+	epub: 'application/epub+zip',
+	odt: 'application/vnd.oasis.opendocument.text',
+	zip: 'application/zip',
+	md: 'text/markdown; charset=utf-8',
+	txt: 'text/plain; charset=utf-8',
+	tex: 'application/x-tex',
+	xml: 'application/xml',
+	html: 'text/html; charset=utf-8',
+	json: 'application/json',
+};
+
+/** The content type to store a file under, or null when its bytes don't match its extension. */
+export const contentTypeFor = (bytes: Uint8Array, extension: string) => {
+	const normalized = normalizeExtension(extension);
+	const type = sniffFileType(bytes);
+	if (!typesForExtension[normalized]?.includes(type)) {
+		return null;
+	}
+	return mimeTypes[type] ?? mimeTypesForExtension[normalized] ?? null;
 };

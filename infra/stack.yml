@@ -15,7 +15,7 @@ services:
             - ./Caddyfile:/etc/caddy/Caddyfile:ro
             - caddy_data:/data
             - caddy_config:/config
-        networks: [appnet]
+        networks: [edge]
         deploy:
             replicas: 1
             restart_policy:
@@ -28,10 +28,8 @@ services:
             PUBPUB_SERVICE: app
             PORT: '3000'
             APP_COMMIT: '${APP_COMMIT:-}'
-            # Reuse the existing env var name, but point it at the in-swarm broker:
-            CLOUDAMQP_URL: 'amqp://appuser:apppassword@rabbitmq:5672/appvhost'
         cap_drop: [ALL]
-        networks: [appnet, convnet]
+        networks: [edge, data, convfront]
         depends_on: [db] # note: ignored by swarm, fix later?
         healthcheck:
             test:
@@ -63,12 +61,11 @@ services:
             NODE_ENV: production
             PUBPUB_SERVICE: worker
             APP_COMMIT: '${APP_COMMIT:-}'
-            CLOUDAMQP_URL: 'amqp://appuser:apppassword@rabbitmq:5672/appvhost'
         command: ['pnpm', 'run', 'workers-prod']
         cap_drop: [ALL]
-        networks: [appnet, convnet]
+        networks: [data, convfront, stashnet]
         deploy:
-            replicas: 2
+            replicas: ${WORKER_REPLICAS:-2}
             resources:
                 limits:
                     memory: 2G
@@ -83,14 +80,14 @@ services:
     rabbitmq:
         image: rabbitmq:3.13-alpine
         environment:
+            # The password comes from the KF values.
             RABBITMQ_DEFAULT_USER: appuser
-            RABBITMQ_DEFAULT_PASS: apppassword
             RABBITMQ_DEFAULT_VHOST: appvhost
             RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: >-
                 -rabbit vm_memory_high_watermark {absolute,"350MB"}
         volumes:
             - rabbitmqdata:/var/lib/rabbitmq
-        networks: [appnet]
+        networks: [data]
         deploy:
             replicas: 1
             resources:
@@ -106,8 +103,8 @@ services:
         tmpfs:
             - /dev/shm:size=4294967296
         environment:
+            # The password comes from the KF values.
             POSTGRES_USER: appuser
-            POSTGRES_PASSWORD: apppassword
             POSTGRES_DB: appdb
         command: >
             -c shared_buffers=2GB
@@ -121,7 +118,7 @@ services:
             -c checkpoint_completion_target=0.9
         volumes:
             - pgdata:/var/lib/postgresql/data
-        networks: [appnet, dbaccess]
+        networks: [data, dbaccess]
         stop_grace_period: 60s
         deploy:
             replicas: 1
@@ -133,10 +130,9 @@ services:
             NODE_ENV: production
             PUBPUB_SERVICE: cron
             APP_COMMIT: '${APP_COMMIT:-}'
-            CLOUDAMQP_URL: 'amqp://appuser:apppassword@rabbitmq:5672/appvhost'
         command: ['pnpm', 'run', 'cron']
         cap_drop: [ALL]
-        networks: [appnet]
+        networks: [data, cronnet]
         deploy:
             replicas: 1
             update_config:
@@ -158,10 +154,17 @@ services:
             PORT: '8080'
             MAX_CONCURRENCY: '4'
             CHROMIUM_PATH: '/usr/bin/chromium'
-            CLOUDAMQP_URL: 'amqp://appuser:apppassword@rabbitmq:5672/appvhost'
-        command: ['pnpm', 'run', 'pubstash-prod']
+            NODE_PATH: './dist/server/client:./dist/server:./dist'
+            HOME: /tmp
+        command: ['node', '--enable-source-maps', 'dist/server/pubstash/server.js']
+        read_only: true
         cap_drop: [ALL]
-        networks: [appnet]
+        volumes:
+            - type: tmpfs
+              target: /tmp
+              tmpfs:
+                  size: 1073741824
+        networks: [stashnet]
         healthcheck:
             test:
                 - CMD-SHELL
@@ -188,7 +191,46 @@ services:
             restart_policy:
                 condition: on-failure
 
-    # Runs pandoc and the image tools. Gets no app values and reaches nothing.
+    # Passes app and worker requests to the converter, its only other peer.
+    convgate:
+        image: caddy:2.11
+        command: ['caddy', 'reverse-proxy', '--from', ':8080', '--to', 'converter:8080']
+        environment:
+            XDG_CONFIG_HOME: /tmp/config
+            XDG_DATA_HOME: /tmp/data
+        user: '65534:65534'
+        read_only: true
+        cap_drop: [ALL]
+        volumes:
+            - type: tmpfs
+              target: /tmp
+              tmpfs:
+                  size: 16777216
+        networks: [convfront, convnet]
+        healthcheck:
+            test:
+                - CMD-SHELL
+                - 'wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1'
+            interval: 15s
+            timeout: 5s
+            retries: 3
+            start_period: 10s
+        deploy:
+            replicas: 2
+            update_config:
+                parallelism: 1
+                delay: 5s
+                order: start-first
+                failure_action: rollback
+            resources:
+                limits:
+                    cpus: '0.5'
+                    memory: 128M
+                    pids: 64
+            restart_policy:
+                condition: any
+
+    # Runs pandoc and the image tools. Gets no app values and reaches only convgate.
     converter:
         image: ghcr.io/knowledgefutures/pubpub:${IMAGE_TAG}
         environment:
@@ -236,12 +278,27 @@ services:
                 condition: any
 
 networks:
-    appnet:
+    # Proxy and app; the app's way out.
+    edge:
         driver: overlay
-    # App and worker reach the converter here; it has no other network.
+    # Database and broker, for the services that use them.
+    data:
+        driver: overlay
+        internal: true
+    # App and worker reach convgate here.
+    convfront:
+        driver: overlay
+        internal: true
+    # Convgate and the converter only.
     convnet:
         driver: overlay
         internal: true
+    # Worker and pubstash; their way out.
+    stashnet:
+        driver: overlay
+    # Cron's way out.
+    cronnet:
+        driver: overlay
     dbaccess:
         driver: overlay
         attachable: true

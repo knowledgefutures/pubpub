@@ -5,6 +5,8 @@
  * listed for them: a value one of them starts to read has to be added to its
  * list, or that service fails when it reads it.
  *
+ * The proxy, db and rabbitmq get only their `deployServiceEnv` lists.
+ *
  * The deploy reads these lists from infra/service-env.txt. After changing
  * this file, run `npx tsx tools/generateServiceEnv.ts`.
  */
@@ -27,9 +29,23 @@ export const outsideSchema = [
 	'ACCESS_KEY',
 	'CONVERT_BODY_LIMIT',
 	'PAGE_TIMEOUT_MS',
+	'CONVERTER_ACCESS_KEY_SHA256',
 ] as const;
 
-type Name = keyof Env | (typeof outsideSchema)[number];
+/** Names no Node service reads: the proxy's, the database's and broker's, and those stack.yml interpolates. */
+export const deployOnly = {
+	ORIGIN_AUTH_SECRET:
+		'Value the proxy requires in the X-Pubpub-Origin-Auth header; while unset it refuses every request but local ones',
+	WORKER_REPLICAS: 'Number of worker replicas (default: 2)',
+	POSTGRES_PASSWORD:
+		'Password the db service sets up appuser with on an empty volume; keep it equal to the one in DATABASE_URL',
+	RABBITMQ_DEFAULT_PASS:
+		'Password the rabbitmq service sets up appuser with on an empty volume; keep it equal to the one in CLOUDAMQP_URL',
+} as const;
+
+const deployOnlyNames = Object.keys(deployOnly) as (keyof typeof deployOnly)[];
+
+type Name = keyof Env | (typeof outsideSchema)[number] | keyof typeof deployOnly;
 
 const everyService: Name[] = [
 	'PUBPUB_PRODUCTION',
@@ -75,16 +91,28 @@ export const notApp: readonly Name[] = [
 	'S3_BACKUP_ACCESS_KEY',
 	'S3_BACKUP_SECRET_KEY',
 	'SENTRY_AUTH_TOKEN',
+	...deployOnlyNames,
+	'CONVERTER_ACCESS_KEY_SHA256',
 ];
+
+/** Values the services that run no PubPub code are given. */
+export const deployServiceEnv = {
+	proxy: ['ORIGIN_AUTH_SECRET'],
+	db: ['POSTGRES_PASSWORD'],
+	rabbitmq: ['RABBITMQ_DEFAULT_PASS'],
+} satisfies Record<string, Name[]>;
 
 export const serviceEnv = {
 	worker: [
 		...everyService,
 		...database,
+		'CLOUDAMQP_URL',
+		'CONVERTER_ACCESS_KEY',
 		...email,
 		...cachePurge,
 		...assets,
 		...archive,
+		'PRIVATE_EXPORTS_BUCKET',
 		'FIREBASE_SERVICE_ACCOUNT_BASE64',
 		'JWT_SIGNING_SECRET',
 		'AES_ENCRYPTION_KEY',
@@ -96,10 +124,13 @@ export const serviceEnv = {
 		'DEFAULT_QUEUE_TASK_PRIORITY',
 		'WORKER_MAX_OLD_SPACE_MB',
 		'FORCE_BASE_PUBPUB',
+		'IMPORT_EXPORT_PAUSED',
+		'ACCESS_KEY',
 	],
 	cron: [
 		...everyService,
 		...database,
+		'CLOUDAMQP_URL',
 		...email,
 		...cachePurge,
 		...assets,
@@ -125,14 +156,8 @@ export const serviceEnv = {
 		'DEFAULT_QUEUE_TASK_PRIORITY',
 		'FORCE_BASE_PUBPUB',
 	],
-	pubstash: [
-		...everyService,
-		...assets,
-		...archive,
-		'ACCESS_KEY',
-		'CONVERT_BODY_LIMIT',
-		'PAGE_TIMEOUT_MS',
-	],
+	pubstash: [...everyService, 'ACCESS_KEY', 'CONVERT_BODY_LIMIT', 'PAGE_TIMEOUT_MS'],
+	converter: ['CONVERTER_ACCESS_KEY_SHA256'],
 } satisfies Record<string, Name[]>;
 
 export type ListedService = keyof typeof serviceEnv;
@@ -147,6 +172,9 @@ export const serviceEnvFile = () =>
 		'# Run `npx tsx tools/generateServiceEnv.ts` to regenerate.',
 		...notApp.map((name) => `not-app ${name}`),
 		...Object.entries(serviceEnv).flatMap(([service, names]) =>
+			names.map((name) => `${service} ${name}`),
+		),
+		...Object.entries(deployServiceEnv).flatMap(([service, names]) =>
 			names.map((name) => `${service} ${name}`),
 		),
 		'',

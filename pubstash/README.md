@@ -14,7 +14,8 @@ Zero external framework dependencies — uses Node's built-in `http` module and 
    - Opens a new browser **page** (not a new browser).
    - Injects the paged.js polyfill, waits for `.pagedjs_pages`.
    - Calls `page.pdf()`, closes the page.
-   - Uploads the PDF to S3, returns `{ url }`.
+   - Returns the PDF. The worker checks it and uploads it.
+   - Everything the page loads is fetched by pubstash from public https addresses (`pageLimits.ts`). Chromium itself reaches nothing.
 3. Graceful shutdown closes the browser on SIGTERM/SIGINT.
 
 This eliminates the old architecture's OOM pattern: the original pubstash spawned a **new Chromium process** (via `pagedjs-cli → exec()`) for every single request, with no concurrency limit. A burst of requests would launch dozens of Chromium processes simultaneously, each consuming 200–500 MB, quickly exhausting RAM.
@@ -23,11 +24,6 @@ This eliminates the old architecture's OOM pattern: the original pubstash spawne
 
 | Variable               | Required | Default            | Description                                       |
 |------------------------|----------|--------------------|---------------------------------------------------|
-| `AWS_ACCESS_KEY_ID`    | yes      |                    | S3 credentials                                    |
-| `AWS_SECRET_ACCESS_KEY`| yes      |                    | S3 credentials                                    |
-| `AWS_S3_BUCKET`        | no       | `assets.pubpub.org`| S3 bucket for PDF uploads                         |
-| `AWS_S3_REGION`        | no       | `us-east-1`        | S3 region                                         |
-| `AWS_S3_ASSET_PROXY`   | no       | `https://{bucket}` | Base URL prefix for returned PDF URLs             |
 | `ACCESS_KEY`           | no       |                    | Shared secret for `Authorization` header          |
 | `PORT`                 | no       | `8080`             | HTTP listen port                                  |
 | `MAX_CONCURRENCY`      | no       | `2`                | Max simultaneous PDF renders                      |

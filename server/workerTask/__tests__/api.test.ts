@@ -1,3 +1,4 @@
+import { setEnv } from 'server/env';
 import { WorkerTask } from 'server/models';
 import { login, modelize, setup } from 'stubstub';
 
@@ -67,5 +68,24 @@ describe('GET /api/workerTasks', () => {
 	it('returns export tasks to logged-out users', async () => {
 		const agent = await login();
 		await agent.get(`/api/workerTasks?workerTaskId=${exportTask.id}`).expect(201);
+	});
+});
+
+describe('while IMPORT_EXPORT_PAUSED is set', () => {
+	afterEach(() => {
+		setEnv('IMPORT_EXPORT_PAUSED', false);
+	});
+
+	it('refuses to start an import or export', async () => {
+		setEnv('IMPORT_EXPORT_PAUSED', true);
+		const agent = await login(models.owner);
+		await agent.post('/api/import').send({ sourceFiles: [] }).expect(503);
+		await agent.post('/api/export').send({}).expect(503);
+	});
+
+	it('still reports on a task', async () => {
+		setEnv('IMPORT_EXPORT_PAUSED', true);
+		const agent = await login(models.owner);
+		await agent.get(`/api/workerTasks?workerTaskId=${importTask.id}`).expect(201);
 	});
 });

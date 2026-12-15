@@ -42,7 +42,7 @@ const converterUrl = () => {
 		return Promise.resolve(env.CONVERTER_URL);
 	}
 	if (env.NODE_ENV === 'production') {
-		return Promise.resolve('http://converter:8080');
+		return Promise.resolve('http://convgate:8080');
 	}
 	localConverter = localConverter ?? startLocalConverter();
 	return localConverter;
@@ -84,6 +84,9 @@ const send = async (request: ConverterRequest, files: InputFile[], timeoutMs: nu
 		return await fetch(`${await converterUrl()}/convert`, {
 			method: 'POST',
 			body: form,
+			headers: env.CONVERTER_ACCESS_KEY
+				? { authorization: `Bearer ${env.CONVERTER_ACCESS_KEY}` }
+				: undefined,
 			signal: AbortSignal.timeout(timeoutMs),
 		});
 	} catch (err) {

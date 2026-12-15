@@ -8,9 +8,11 @@ import { Worker } from 'worker_threads';
 import { env } from 'server/env';
 import { WorkerTask } from 'server/models';
 import { failPushLogForWorkerTask } from 'server/underlayPushLog/queries';
+import { importExportPausedMessage, isTaskTypePaused } from 'server/utils/importExportPause';
 import { expect } from 'utils/assert';
 import { createCachePurgeDebouncer } from 'utils/caching/createCachePurgeDebouncer';
 import { getAppCommit, isProd } from 'utils/environment';
+import { scrubbedReportOptions } from 'utils/scrubErrorReport';
 import { sentryDsn } from 'utils/sentryDsn';
 import { TaskPriority, taskQueueName } from 'utils/workers';
 
@@ -34,7 +36,7 @@ if (env.NODE_ENV === 'production') {
 		environment: isProd() ? 'prod' : 'dev',
 		release: getAppCommit(),
 		tracesSampleRate: 1,
-		integrations: [new Sentry.Integrations.Postgres()],
+		...scrubbedReportOptions([new Sentry.Integrations.Postgres()]),
 	});
 }
 
@@ -58,9 +60,26 @@ const incrementAttemptCount = async (taskId, maxAttemptCount = 2) => {
 	await WorkerTask.update({ attemptCount: newAttemptCount }, { where: { id: taskId } });
 };
 
+const refusePausedTask = async (channel, message, taskId: string) => {
+	console.log(`Refusing ${taskId}: import and export are paused`);
+	try {
+		await WorkerTask.update(
+			{ isProcessing: false, error: importExportPausedMessage },
+			{ where: { id: taskId } },
+		);
+	} catch (err) {
+		console.error(`Failed to update WorkerTask ${taskId}:`, err);
+	}
+	channel.ack(message);
+};
+
 const processTask = (channel) => async (message) => {
-	currentWorkerThreads += 1;
 	const taskData = JSON.parse(message.content.toString());
+	if (isTaskTypePaused(taskData.type)) {
+		await refusePausedTask(channel, message, taskData.id);
+		return;
+	}
+	currentWorkerThreads += 1;
 	let hasFinished = false;
 	let taskTimeout;
 	const startTime = Date.now();

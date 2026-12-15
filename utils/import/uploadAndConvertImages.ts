@@ -14,7 +14,7 @@ export const uploadAndConvertImages = async (
 	sourceFiles: BaseSourceFile[],
 	tmpDirectoryPath: string,
 ) => {
-	return Promise.all(
+	const files = await Promise.all(
 		sourceFiles.map(async (sourceFile) => {
 			const { clientPath } = sourceFile;
 			const tmpPath = path.join(tmpDirectoryPath, clientPath);
@@ -23,9 +23,12 @@ export const uploadAndConvertImages = async (
 			const mimeType = mime.contentType(path.extname(convertedTmpPath));
 			if (mimeType && /image\/*/.test(mimeType)) {
 				const convertedKey = await uploadFileToAssetStore(convertedTmpPath);
-				return { ...sourceFile, assetKey: convertedKey, tmpPath: convertedTmpPath };
+				return convertedKey
+					? { ...sourceFile, assetKey: convertedKey, tmpPath: convertedTmpPath }
+					: null;
 			}
 			return { ...sourceFile, tmpPath: convertedTmpPath };
 		}),
 	);
+	return files.filter((file) => file !== null);
 };

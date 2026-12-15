@@ -19,7 +19,7 @@ services:
             - rabbitmq
         ports:
             - "${WEB_PORT:-9876}:3000"
-        networks: [appnet, convnet]
+        networks: [appnet, convfront]
         healthcheck:
             test:
                 - CMD-SHELL
@@ -44,7 +44,7 @@ services:
         depends_on:
             - db
             - rabbitmq
-        networks: [appnet, convnet]
+        networks: [appnet, convfront]
 
     pubstash:
         image: pubpub:test-build
@@ -96,6 +96,19 @@ services:
             - "${DB_PORT:-5439}:5432"
         networks: [appnet]
 
+    convgate:
+        image: caddy:2.11
+        command: ["caddy", "reverse-proxy", "--from", ":8080", "--to", "converter:8080"]
+        environment:
+            XDG_CONFIG_HOME: /tmp/config
+            XDG_DATA_HOME: /tmp/data
+        user: "65534:65534"
+        read_only: true
+        cap_drop: [ALL]
+        tmpfs:
+            - /tmp:size=16m
+        networks: [convfront, convnet]
+
     converter:
         image: pubpub:test-build
         environment:
@@ -115,6 +128,9 @@ services:
 networks:
     appnet:
         driver: bridge
+    convfront:
+        driver: bridge
+        internal: true
     convnet:
         driver: bridge
         internal: true

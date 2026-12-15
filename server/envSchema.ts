@@ -45,7 +45,7 @@ export const envSchema = z.object({
 	FORCE_BASE_PUBPUB: booleanish.describe('Force the base PubPub site in development/QubQub mode'),
 	PUBPUB_READ_ONLY: booleanish.describe('Enable read-only mode, disabling all mutations'),
 	IMPORT_EXPORT_PAUSED: booleanish.describe(
-		'Show a maintenance notice in place of document import and export',
+		'Pause document import and export: the UI shows a notice, their routes answer 503, and the worker refuses their tasks',
 	),
 	DISABLE_SSL_REDIRECT: booleanish.describe('Disable automatic HTTP → HTTPS redirect'),
 
@@ -88,6 +88,10 @@ export const envSchema = z.object({
 	// ── S3 ─────────────────────────────────────────────────────────
 	AWS_ACCESS_KEY_ID: z.string().min(1).describe('AWS access key for S3 uploads'),
 	AWS_SECRET_ACCESS_KEY: z.string().min(1).describe('AWS secret key for S3 uploads'),
+	PRIVATE_EXPORTS_BUCKET: z
+		.string()
+		.optional()
+		.describe('Private S3 bucket (us-east-1) for account and community exports'),
 
 	// ── Backup ─────────────────────────────────────────────────────────
 	AWS_BACKUP_ACCESS_KEY_ID: z
@@ -162,8 +166,13 @@ export const envSchema = z.object({
 		.url()
 		.optional()
 		.describe(
-			'Document converter URL. Defaults to http://converter:8080 in production; unset elsewhere, it runs in-process',
+			'Document converter URL. Defaults to http://convgate:8080 in production; unset elsewhere, it runs in-process',
 		),
+	CONVERTER_ACCESS_KEY: z
+		.string()
+		.min(32)
+		.optional()
+		.describe('Key the app and worker send to the converter, which is given only its SHA-256'),
 
 	// ── Zotero ──────────────────────────────────────────────────────────
 	ZOTERO_CLIENT_KEY: z.string().describe('Zotero OAuth1 consumer key'),

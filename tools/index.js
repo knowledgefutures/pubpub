@@ -14,6 +14,7 @@ if (process.env.NODE_ENV !== "production") {
 		dsn: "https://abe1c84bbb3045bd982f9fea7407efaa@sentry.io/1505439",
 		environment: "prod",
 		tracesSampleRate: 1.0,
+		...require("utils/scrubErrorReport").scrubbedReportOptions(),
 	});
 }
 

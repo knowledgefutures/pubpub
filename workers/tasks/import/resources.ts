@@ -90,16 +90,21 @@ export const createTransformResources = ({
 
 	const uploadPendingResources = () =>
 		Promise.all(
-			[...pendingUploadsMap.entries()].map(([sourceFile, newAssetKey]) =>
-				uploadPendingSourceFile(sourceFile, newAssetKey).catch((error) => {
-					console.error('Import could not upload a file:', error?.name);
+			[...pendingUploadsMap.entries()].map(async ([sourceFile, newAssetKey]) => {
+				const uploaded = await uploadPendingSourceFile(sourceFile, newAssetKey).catch(
+					(error) => {
+						console.error('Import could not upload a file:', error?.name);
+						return null;
+					},
+				);
+				if (!uploaded) {
 					warnings.push({
 						type: 'missingImage',
 						unableToUpload: true,
 						path: sourceFile.clientPath,
 					});
-				}),
-			),
+				}
+			}),
 		);
 
 	const citation = (id: string) => {

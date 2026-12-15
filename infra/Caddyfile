@@ -1,5 +1,5 @@
 {
-    admin :2019
+    admin localhost:2019
     debug
 }
 
@@ -12,5 +12,15 @@
         on_demand
     }
     encode gzip
-    reverse_proxy pubpub_app:3000
+    route {
+        # Only requests carrying ORIGIN_AUTH_SECRET, and ones from inside this container; with it unset, only the latter.
+        @unauthorized {
+            not expression `{env.ORIGIN_AUTH_SECRET} != "" && {http.request.header.X-Pubpub-Origin-Auth} == {env.ORIGIN_AUTH_SECRET}`
+            not remote_ip 127.0.0.0/8 ::1
+        }
+        respond @unauthorized "Forbidden" 403
+        request_header -X-Pubpub-Origin-Auth
+        request_header -X-Edge-Ok
+        reverse_proxy pubpub_app:3000
+    }
 }

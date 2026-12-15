@@ -29,7 +29,7 @@ const keyPrefix = isProd() ? 'prod' : 'dev';
 
 const uploadFromStream = (key) => {
 	const pass = new stream.PassThrough();
-	s3.uploadFile(key, pass, true)
+	s3.uploadFile(key, pass, { bufferStream: true })
 		.then(() => pass.end())
 		.catch((err) => console.error(err));
 	return pass;

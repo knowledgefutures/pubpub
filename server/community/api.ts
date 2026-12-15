@@ -3,6 +3,7 @@ import { Op } from 'sequelize';
 
 import { setSubdomain } from 'server/dev/api';
 import { Community, User, WorkerTask } from 'server/models';
+import { newExportKey } from 'server/privateExport/storage';
 import { updateDiscussionCreationAccess } from 'server/publicPermissions/queries';
 import { verifyCaptchaPayload } from 'server/utils/captcha';
 import { BadRequestError, ForbiddenError, NotFoundError } from 'server/utils/errors';
@@ -70,7 +71,7 @@ export const communityServer = s.router(contract.community, {
 			throw new Error('You have reached the maximum number of daily exports.');
 		}
 
-		const key = `exports/community/${community.id}/${Date.now()}`;
+		const key = newExportKey('community', community.id);
 
 		// check if there's already one running
 		const runningTask = await WorkerTask.findOne({

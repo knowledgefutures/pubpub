@@ -8,6 +8,7 @@ import noSlash from 'no-slash';
 import passport from 'passport';
 import path from 'path';
 
+import { scrubbedReportOptions } from 'utils/scrubErrorReport';
 import { sentryDsn } from 'utils/sentryDsn';
 
 import { env } from './env';
@@ -38,7 +39,9 @@ if (env.NODE_ENV !== 'test') {
 import { RAW_BODY_PATHS } from './kf/consoleToken';
 import { communityBanGuard } from './middleware/communityBanGuard';
 import { deduplicateSlash } from './middleware/deduplicateSlash';
+import { importExportPauseGuard } from './middleware/importExportPause';
 import { kfSessionCheckMiddleware } from './middleware/kfSessionCheck';
+import { rateLimitMiddleware } from './middleware/rateLimits';
 import { blocklistMiddleware } from './utils/blocklist';
 
 import './hooks';
@@ -97,11 +100,11 @@ if (env.NODE_ENV === 'production') {
 		environment: isProd() ? 'prod' : 'dev',
 		release: getAppCommit(),
 		tracesSampleRate: 0.05,
-		integrations: [
+		...scrubbedReportOptions([
 			new Sentry.Integrations.Http({ tracing: true }),
 			new Sentry.Integrations.Postgres(),
 			new Sentry.Integrations.Express({ app }),
-		],
+		]),
 	});
 	// The Sentry request handler must be the first middleware on the app
 	appRouter.use(Sentry.Handlers.requestHandler({ user: ['id', 'slug'] }));
@@ -300,6 +303,7 @@ appRouter.use(authTokenMiddleware);
 appRouter.use(purgeMiddleware(schedulePurge));
 
 appRouter.use(readOnlyMiddleware());
+appRouter.use(importExportPauseGuard());
 appRouter.use(kfSessionCheckMiddleware());
 appRouter.use(communityBanGuard());
 
@@ -331,6 +335,7 @@ appRouter.use((req, res, next) => {
 	res.on('error', logger);
 	next();
 });
+appRouter.use(rateLimitMiddleware());
 /* ------------------------- */
 /* Create ts-rest api routes */
 /* ------------------------- */

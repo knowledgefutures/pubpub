@@ -38,6 +38,7 @@ if (env.NODE_ENV !== 'test') {
 import { RAW_BODY_PATHS } from './kf/consoleToken';
 import { communityBanGuard } from './middleware/communityBanGuard';
 import { deduplicateSlash } from './middleware/deduplicateSlash';
+import { importExportPauseGuard } from './middleware/importExportPause';
 import { kfSessionCheckMiddleware } from './middleware/kfSessionCheck';
 import { blocklistMiddleware } from './utils/blocklist';
 
@@ -300,6 +301,7 @@ appRouter.use(authTokenMiddleware);
 appRouter.use(purgeMiddleware(schedulePurge));
 
 appRouter.use(readOnlyMiddleware());
+appRouter.use(importExportPauseGuard());
 appRouter.use(kfSessionCheckMiddleware());
 appRouter.use(communityBanGuard());
 

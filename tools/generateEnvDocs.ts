@@ -11,6 +11,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { envSchema } from '../server/envSchema';
+import { deployOnly } from '../server/serviceEnv';
 
 type ZodShape = Record<string, z.ZodTypeAny>;
 
@@ -136,6 +137,15 @@ function main() {
 		}
 	}
 
+	lines.push('');
+
+	lines.push('## Deploy-only');
+	lines.push('');
+	lines.push('Read by the proxy or by `infra/stack.yml`, never by the app:');
+	lines.push('');
+	for (const [key, description] of Object.entries(deployOnly)) {
+		lines.push(`- \`${key}\` — ${description}`);
+	}
 	lines.push('');
 
 	const output = lines.join('\n');

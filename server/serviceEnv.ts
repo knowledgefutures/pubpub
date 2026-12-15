@@ -5,6 +5,8 @@
  * listed for them: a value one of them starts to read has to be added to its
  * list, or that service fails when it reads it.
  *
+ * The proxy gets only `proxyEnv`.
+ *
  * The deploy reads these lists from infra/service-env.txt. After changing
  * this file, run `npx tsx tools/generateServiceEnv.ts`.
  */
@@ -29,7 +31,16 @@ export const outsideSchema = [
 	'PAGE_TIMEOUT_MS',
 ] as const;
 
-type Name = keyof Env | (typeof outsideSchema)[number];
+/** Names no Node service reads: the proxy's, and those stack.yml interpolates. */
+export const deployOnly = {
+	ORIGIN_AUTH_SECRET:
+		'Value the proxy requires in the X-Pubpub-Origin-Auth header; while unset it refuses every request but local ones',
+	WORKER_REPLICAS: 'Number of worker replicas (default: 2)',
+} as const;
+
+const deployOnlyNames = Object.keys(deployOnly) as (keyof typeof deployOnly)[];
+
+type Name = keyof Env | (typeof outsideSchema)[number] | keyof typeof deployOnly;
 
 const everyService: Name[] = [
 	'PUBPUB_PRODUCTION',
@@ -75,7 +86,11 @@ export const notApp: readonly Name[] = [
 	'S3_BACKUP_ACCESS_KEY',
 	'S3_BACKUP_SECRET_KEY',
 	'SENTRY_AUTH_TOKEN',
+	...deployOnlyNames,
 ];
+
+/** Values the proxy (Caddy) is given. */
+export const proxyEnv: readonly Name[] = ['ORIGIN_AUTH_SECRET'];
 
 export const serviceEnv = {
 	worker: [
@@ -96,6 +111,7 @@ export const serviceEnv = {
 		'DEFAULT_QUEUE_TASK_PRIORITY',
 		'WORKER_MAX_OLD_SPACE_MB',
 		'FORCE_BASE_PUBPUB',
+		'IMPORT_EXPORT_PAUSED',
 	],
 	cron: [
 		...everyService,
@@ -149,5 +165,6 @@ export const serviceEnvFile = () =>
 		...Object.entries(serviceEnv).flatMap(([service, names]) =>
 			names.map((name) => `${service} ${name}`),
 		),
+		...proxyEnv.map((name) => `proxy ${name}`),
 		'',
 	].join('\n');

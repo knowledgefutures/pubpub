@@ -96,6 +96,7 @@ export const serviceEnv = {
 		'DEFAULT_QUEUE_TASK_PRIORITY',
 		'WORKER_MAX_OLD_SPACE_MB',
 		'FORCE_BASE_PUBPUB',
+		'ACCESS_KEY',
 	],
 	cron: [
 		...everyService,
@@ -125,14 +126,7 @@ export const serviceEnv = {
 		'DEFAULT_QUEUE_TASK_PRIORITY',
 		'FORCE_BASE_PUBPUB',
 	],
-	pubstash: [
-		...everyService,
-		...assets,
-		...archive,
-		'ACCESS_KEY',
-		'CONVERT_BODY_LIMIT',
-		'PAGE_TIMEOUT_MS',
-	],
+	pubstash: [...everyService, 'ACCESS_KEY', 'CONVERT_BODY_LIMIT', 'PAGE_TIMEOUT_MS'],
 } satisfies Record<string, Name[]>;
 
 export type ListedService = keyof typeof serviceEnv;

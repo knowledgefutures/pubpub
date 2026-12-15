@@ -4,6 +4,7 @@ import { type Browser, chromium } from 'playwright-core';
 
 import { sentryDsn } from 'utils/sentryDsn';
 
+import { allowPublicRequestsOnly, PAGEDJS_POLYFILL, withScriptPolicy } from './pageLimits';
 import { type OutlineNode, type PageBoxes, type PdfMeta, postProcessPdf } from './postprocess';
 import { uploadPdfToS3 } from './s3';
 
@@ -101,9 +102,6 @@ async function launchBrowser(): Promise<Browser> {
 // 7. Post-process: inject metadata, page boxes, and outline/bookmarks
 // ---------------------------------------------------------------------------
 
-// The paged.js polyfill is loaded from the CDN. Pin a known-good version.
-const PAGEDJS_POLYFILL = 'https://unpkg.com/pagedjs@0.4.3/dist/paged.polyfill.js';
-
 // Heading tags to include in the PDF outline (matches pagedjs-cli defaults)
 const OUTLINE_TAGS = ['h1', 'h2', 'h3'];
 
@@ -122,7 +120,9 @@ async function getBrowser(): Promise<Browser> {
 
 async function convertHtmlToPdf(html: string): Promise<Buffer> {
 	const activeBrowser = await getBrowser();
-	const page = await activeBrowser.newPage();
+	const context = await activeBrowser.newContext({ serviceWorkers: 'block' });
+	await allowPublicRequestsOnly(context);
+	const page = await context.newPage();
 	page.setDefaultTimeout(PAGE_TIMEOUT_MS);
 	page.setDefaultNavigationTimeout(PAGE_TIMEOUT_MS);
 	try {
@@ -145,7 +145,10 @@ async function convertHtmlToPdf(html: string): Promise<Buffer> {
 		});
 
 		// Load the HTML
-		await page.setContent(html, { waitUntil: 'load', timeout: PAGE_TIMEOUT_MS });
+		await page.setContent(withScriptPolicy(html), {
+			waitUntil: 'load',
+			timeout: PAGE_TIMEOUT_MS,
+		});
 
 		// Wait for all web fonts before paged.js measures text.
 		// (Key fix from the pubpub/pagedjs-cli fork.)
@@ -314,7 +317,7 @@ async function convertHtmlToPdf(html: string): Promise<Buffer> {
 
 		return Buffer.from(processed);
 	} finally {
-		await page.close().catch((closeErr) => {
+		await context.close().catch((closeErr) => {
 			console.error('[pubstash] failed to close page:', closeErr.message);
 		});
 	}

@@ -162,7 +162,7 @@ export const envSchema = z.object({
 		.url()
 		.optional()
 		.describe(
-			'Document converter URL. Defaults to http://converter:8080 in production; unset elsewhere, it runs in-process',
+			'Document converter URL. Defaults to http://convgate:8080 in production; unset elsewhere, it runs in-process',
 		),
 	CONVERTER_ACCESS_KEY: z
 		.string()

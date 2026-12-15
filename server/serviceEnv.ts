@@ -27,6 +27,9 @@ export const outsideSchema = [
 	'ACCESS_KEY',
 	'CONVERT_BODY_LIMIT',
 	'PAGE_TIMEOUT_MS',
+	'CONVERTER_ACCESS_KEY_SHA256',
+	'POSTGRES_PASSWORD',
+	'RABBITMQ_DEFAULT_PASS',
 ] as const;
 
 type Name = keyof Env | (typeof outsideSchema)[number];
@@ -75,12 +78,17 @@ export const notApp: readonly Name[] = [
 	'S3_BACKUP_ACCESS_KEY',
 	'S3_BACKUP_SECRET_KEY',
 	'SENTRY_AUTH_TOKEN',
+	'CONVERTER_ACCESS_KEY_SHA256',
+	'POSTGRES_PASSWORD',
+	'RABBITMQ_DEFAULT_PASS',
 ];
 
 export const serviceEnv = {
 	worker: [
 		...everyService,
 		...database,
+		'CLOUDAMQP_URL',
+		'CONVERTER_ACCESS_KEY',
 		...email,
 		...cachePurge,
 		...assets,
@@ -100,6 +108,7 @@ export const serviceEnv = {
 	cron: [
 		...everyService,
 		...database,
+		'CLOUDAMQP_URL',
 		...email,
 		...cachePurge,
 		...assets,
@@ -133,6 +142,9 @@ export const serviceEnv = {
 		'CONVERT_BODY_LIMIT',
 		'PAGE_TIMEOUT_MS',
 	],
+	converter: ['CONVERTER_ACCESS_KEY_SHA256'],
+	db: ['POSTGRES_PASSWORD'],
+	rabbitmq: ['RABBITMQ_DEFAULT_PASS'],
 } satisfies Record<string, Name[]>;
 
 export type ListedService = keyof typeof serviceEnv;

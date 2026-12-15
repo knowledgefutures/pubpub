@@ -42,7 +42,7 @@ const converterUrl = () => {
 		return Promise.resolve(env.CONVERTER_URL);
 	}
 	if (env.NODE_ENV === 'production') {
-		return Promise.resolve('http://converter:8080');
+		return Promise.resolve('http://convgate:8080');
 	}
 	localConverter = localConverter ?? startLocalConverter();
 	return localConverter;

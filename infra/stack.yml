@@ -129,6 +129,8 @@ services:
         environment:
             NODE_ENV: production
             PUBPUB_SERVICE: cron
+            # age public keys the database backups are encrypted to
+            S3_BACKUP_AGE_RECIPIENTS: age1tag1qdetc45zkjk33sz9zxpl3tl9kp7qsrp9y36v40m4xkc7cewacr7du8j56sl,age1tag1qf7pngj2vx5dcjmd5wrkaqdzwk32vdmpdkqk2cj86s038kgp3m7wyjsacw4
             APP_COMMIT: '${APP_COMMIT:-}'
         command: ['pnpm', 'run', 'cron']
         cap_drop: [ALL]

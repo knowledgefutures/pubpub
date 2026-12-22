@@ -1,8 +1,9 @@
 import { S3Client } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
 import * as Sentry from '@sentry/node';
-import { execSync } from 'child_process';
+import { type ChildProcess, spawn } from 'child_process';
 import { createReadStream, statSync, unlinkSync } from 'fs';
+import { pipeline } from 'stream/promises';
 
 import { postToSlack } from 'server/utils/slack';
 
@@ -28,6 +29,42 @@ const required = (name: string): string => {
 const DATABASE_URL = required('DATABASE_URL');
 const BUCKET = process.env.S3_BACKUP_BUCKET;
 const KEY_PREFIX = process.env.S3_BACKUP_KEY_PREFIX ?? 'pg-backups';
+const AGE_RECIPIENTS = required('S3_BACKUP_AGE_RECIPIENTS').split(',');
+
+const exited = (child: ChildProcess, name: string) =>
+	new Promise<void>((resolve, reject) => {
+		child.on('error', reject);
+		child.on('close', (code, signal) =>
+			code === 0 ? resolve() : reject(new Error(`${name} failed (${signal ?? code})`)),
+		);
+	});
+
+/** Pipes pg_dump through age, so the dump is never on disk unencrypted. */
+const dumpEncrypted = async (localPath: string) => {
+	const connection = new URL(DATABASE_URL);
+	const password = decodeURIComponent(connection.password);
+	connection.password = '';
+	const dump = spawn(
+		'pg_dump',
+		[`--dbname=${connection.href}`, '-Fc', '--no-owner', '--no-acl'],
+		{
+			stdio: ['ignore', 'pipe', 'inherit'],
+			env: { PATH: process.env.PATH, PGPASSWORD: password },
+		},
+	);
+	const age = spawn('age', [...AGE_RECIPIENTS.flatMap((r) => ['-r', r]), '-o', localPath], {
+		stdio: ['pipe', 'ignore', 'inherit'],
+		env: { PATH: process.env.PATH },
+	});
+	const results = await Promise.allSettled([
+		exited(dump, 'pg_dump'),
+		exited(age, 'age'),
+		pipeline(dump.stdout, age.stdin),
+	]);
+	for (const result of results) {
+		if (result.status === 'rejected') throw result.reason;
+	}
+};
 /* Auto-purge configured with one-time CLI script:
 -------------------------
 export AWS_ACCESS_KEY_ID=<key>
@@ -56,15 +93,13 @@ async function main() {
 	});
 	const timestamp = new Date().toISOString().replace(/[:-]/g, '').split('.')[0] + 'Z';
 	const dbName = new URL(DATABASE_URL).pathname.slice(1) || 'appdb';
-	const filename = `${dbName}-${timestamp}.dump`;
+	const filename = `${dbName}-${timestamp}.dump.age`;
 	const localPath = `/tmp/${filename}`;
 	const s3Key = `${KEY_PREFIX}/${filename}`;
 	try {
 		// 1. Dump
 		log(`Dumping ${dbName} ...`);
-		execSync(`pg_dump "${DATABASE_URL}" -Fc --no-owner --no-acl -f ${localPath}`, {
-			stdio: 'inherit',
-		});
+		await dumpEncrypted(localPath);
 		const size = statSync(localPath).size;
 		const sizeMB = (size / 1024 / 1024).toFixed(1);
 		log(`Dump complete: ${filename} (${sizeMB} MB)`);

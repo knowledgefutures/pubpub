@@ -2,6 +2,54 @@ import { User } from 'server/models';
 import { upsertSpamTag } from 'server/spamTag/userQueries';
 import { deleteSessionsByKfSessionId, deleteSessionsForUser } from 'server/utils/session';
 
+type KfProfile = {
+	displayName?: string | null;
+	givenName?: string | null;
+	familyName?: string | null;
+	email?: string | null;
+};
+
+/** The columns a KF profile sets. KF sends null for a name it doesn't have; ours are required. */
+export function kfProfileUpdates(
+	user: Pick<User, 'firstName' | 'lastName'>,
+	{ displayName, givenName, familyName, email }: KfProfile,
+) {
+	const updates: Partial<
+		Pick<User, 'fullName' | 'firstName' | 'lastName' | 'initials' | 'email'>
+	> = {};
+	if (displayName) updates.fullName = displayName;
+	if (givenName) updates.firstName = givenName;
+	if (familyName) updates.lastName = familyName;
+	if (email) updates.email = email.toLowerCase();
+
+	if (displayName || givenName || familyName) {
+		const first = givenName || user.firstName || '';
+		const last = familyName || user.lastName || '';
+		if (first || last) {
+			updates.initials = `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
+		}
+	}
+	return updates;
+}
+
+/** Marks a user KF has banned as spam, without telling KF. */
+export function applyKfBan(userId: string, banReason?: string | null) {
+	return upsertSpamTag({
+		userId,
+		status: 'confirmed-spam',
+		fields: {
+			manuallyMarkedBy: [
+				{
+					userId: 'kf-auth',
+					userName: banReason ? `KF Auth: ${banReason}` : 'KF Auth (external ban)',
+					at: new Date().toISOString(),
+				},
+			],
+		},
+		skipKfAuthSync: true,
+	});
+}
+
 export async function handleUserUpdated(data: any, res: any) {
 	const { userId, givenName, familyName, displayName, email, image } = data;
 
@@ -14,20 +62,13 @@ export async function handleUserUpdated(data: any, res: any) {
 		return res.status(404).json({ error: 'User not found' });
 	}
 
-	const updates: Record<string, any> = {};
-	if (displayName !== undefined) updates.fullName = displayName;
-	if (givenName !== undefined) updates.firstName = givenName;
-	if (familyName !== undefined) updates.lastName = familyName;
-	if (email !== undefined) updates.email = email.toLowerCase();
+	const updates: Record<string, any> = kfProfileUpdates(user, {
+		displayName,
+		givenName,
+		familyName,
+		email,
+	});
 	if (image !== undefined) updates.avatar = image;
-
-	if (givenName !== undefined || familyName !== undefined || displayName !== undefined) {
-		const first = givenName ?? user.firstName ?? '';
-		const last = familyName ?? user.lastName ?? '';
-		if (first || last) {
-			updates.initials = `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
-		}
-	}
 
 	if (Object.keys(updates).length > 0) {
 		await user.update(updates);
@@ -48,20 +89,7 @@ export async function handleUserBanned(data: any, res: any) {
 		return res.status(404).json({ error: 'User not found' });
 	}
 
-	await upsertSpamTag({
-		userId,
-		status: 'confirmed-spam',
-		fields: {
-			manuallyMarkedBy: [
-				{
-					userId: 'kf-auth',
-					userName: banReason ? `KF Auth: ${banReason}` : 'KF Auth (external ban)',
-					at: new Date().toISOString(),
-				},
-			],
-		},
-		skipKfAuthSync: true,
-	});
+	await applyKfBan(userId, banReason);
 
 	return res.status(200).json({ ok: true });
 }

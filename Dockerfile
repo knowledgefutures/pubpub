@@ -37,6 +37,16 @@ RUN apt-get update \
  && echo "$PANDOC_SHA256  /tmp/pandoc.deb" | sha256sum -c - \
  && (dpkg -i /tmp/pandoc.deb || (apt-get -fy install && dpkg -i /tmp/pandoc.deb)) \
  && rm /tmp/pandoc.deb \
+ # age encrypts the database backups; Debian's version is too old for hardware keys
+ && if [ "$ARCH" = "amd64" ]; then \
+        AGE_SHA256="63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"; \
+    else \
+        AGE_SHA256="2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436"; \
+    fi \
+ && curl -fsSL -o /tmp/age.tar.gz "https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-$ARCH.tar.gz" \
+ && echo "$AGE_SHA256  /tmp/age.tar.gz" | sha256sum -c - \
+ && tar -xzf /tmp/age.tar.gz -C /usr/local/bin --strip-components=1 --no-same-owner age/age \
+ && rm /tmp/age.tar.gz \
  # Keep curl for health checks and clean apt cache
  && apt-get autoremove -y \
  && rm -rf /var/lib/apt/lists/*

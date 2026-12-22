@@ -30,6 +30,7 @@ const Altcha = forwardRef<AltchaRef, AltchaProps>((props, ref) => {
 	const [widgetKey, setWidgetKey] = useState(0);
 	const valueRef = useRef<string | null>(null);
 	valueRef.current = value;
+	const usedValueRef = useRef<string | null>(null);
 
 	useEffect(() => {
 		import('altcha').then(() => setLoaded(true));
@@ -86,13 +87,18 @@ const Altcha = forwardRef<AltchaRef, AltchaProps>((props, ref) => {
 				const w = widgetRef.current;
 				if (!w) return Promise.reject(new Error('Altcha widget not mounted'));
 				const current = valueRef.current;
-				if (current) return Promise.resolve(current);
+				// each solution is accepted once
+				if (current && current !== usedValueRef.current) {
+					usedValueRef.current = current;
+					return Promise.resolve(current);
+				}
 				return new Promise((resolve, reject) => {
 					const handler = (ev: Event) => {
 						const e = ev as CustomEvent<{ payload?: string; state: string }>;
 						const state = e.detail?.state;
 						if (state === 'verified' && e.detail?.payload) {
 							w.removeEventListener('statechange', handler);
+							usedValueRef.current = e.detail.payload;
 							resolve(e.detail.payload);
 							return;
 						}

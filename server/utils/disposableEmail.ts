@@ -39,8 +39,10 @@ const getDisposableDomains = () => {
 	return disposableDomains;
 };
 
+const MAX_EMAIL_LENGTH = 254;
+
 export const getEmailDomain = (email: unknown): string | null => {
-	if (typeof email !== 'string') return null;
+	if (typeof email !== 'string' || email.length > MAX_EMAIL_LENGTH) return null;
 	const at = email.lastIndexOf('@');
 	if (at === -1) return null;
 	const domain = email

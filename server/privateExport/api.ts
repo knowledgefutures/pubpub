@@ -4,7 +4,9 @@ import { Router } from 'express';
 import { z } from 'zod';
 
 import { WorkerTask } from 'server/models';
+import { isCommunitySessionBy } from 'server/requestLimits';
 import { NotFoundError } from 'server/utils/errors';
+import { redirectToLogin } from 'server/utils/redirectToLogin';
 import { getPrivateExportsClient } from 'server/utils/s3';
 import { wrap } from 'server/wrap';
 import { ensureUserIsCommunityAdmin } from 'utils/ensureUserIsCommunityAdmin';
@@ -18,7 +20,7 @@ const PRESIGNED_URL_SECONDS = 15 * 60;
 const canDownloadExport = async (task: WorkerTask, user: UserWithPrivateFields) => {
 	const input = task.input as { userId?: unknown; communityId?: unknown } | null;
 	if (task.type === 'accountExport') {
-		return input?.userId === user.id;
+		return input?.userId === user.id && !isCommunitySessionBy(user.id);
 	}
 	if (task.type === 'communityExport' && typeof input?.communityId === 'string') {
 		return ensureUserIsCommunityAdmin({ user, id: input.communityId }).then(
@@ -34,7 +36,7 @@ router.get(
 	wrap(async (req, res) => {
 		res.setHeader('Cache-Control', 'no-store');
 		if (!req.user?.id) {
-			return res.redirect(`/login?redirect=${encodeURIComponent(req.originalUrl)}`);
+			return redirectToLogin(req, res);
 		}
 		const client = getPrivateExportsClient();
 		const { workerTaskId } = req.params;

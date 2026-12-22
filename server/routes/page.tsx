@@ -9,6 +9,7 @@ import Html from 'server/Html';
 import { handleErrors } from 'server/utils/errors';
 import { getInitialData } from 'server/utils/initData';
 import { getPage } from 'server/utils/queryHelpers';
+import { stripAccessHashes } from 'server/utils/queryHelpers/stripAccessHashes';
 import { hostIsValid } from 'server/utils/routes';
 import { generateMetaComponents, renderToNodeStream } from 'server/utils/ssr';
 
@@ -51,7 +52,7 @@ router.get(['/', '/:slug'], async (req, res, next) => {
 			<Html
 				chunkName="Page"
 				initialData={initialData}
-				viewData={{ pageData }}
+				viewData={{ pageData: stripAccessHashes(pageData) }}
 				customScripts={customScripts}
 				headerComponents={generateMetaComponents({
 					initialData,

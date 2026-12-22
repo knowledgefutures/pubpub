@@ -9,6 +9,7 @@ import {
 	Column,
 	DataType,
 	Default,
+	DefaultScope,
 	HasMany,
 	HasOne,
 	Index,
@@ -19,6 +20,8 @@ import {
 	PrimaryKey,
 	Table,
 } from 'sequelize-typescript';
+
+import { accessHashes } from 'server/utils/accessHashes';
 
 import {
 	CollectionAttribution,
@@ -31,6 +34,7 @@ import {
 	SubmissionWorkflow,
 } from '../models';
 
+@DefaultScope(() => ({ attributes: { exclude: [...accessHashes] } }))
 @Table
 export class Collection extends Model<
 	InferAttributes<Collection>,

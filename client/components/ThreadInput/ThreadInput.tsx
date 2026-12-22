@@ -64,7 +64,7 @@ const ThreadInput = (props: Props) => {
 				<div className="thread-input-component">
 					<AnchorButton
 						text="Login to Reply"
-						href={`/login?redirect=${locationData.path}`}
+						href={`/login?redirect=${locationData.path}${locationData.queryString}`}
 						large
 					/>
 				</div>

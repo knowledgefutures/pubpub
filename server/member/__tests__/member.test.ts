@@ -683,6 +683,31 @@ describe('/api/members', () => {
 	});
 });
 
+describe('activity digest', () => {
+	const subscribe = async (actor: any, member: any, subscribedToActivityDigest: boolean) =>
+		(await login(actor)).put('/api/members').send({
+			id: member.id,
+			communityId: models.community.id,
+			value: { subscribedToActivityDigest },
+		});
+
+	it('can be turned on only by the member', async () => {
+		const { admin, community } = models;
+		const member = await Member.create({
+			userId: models.willNotBeSubscribed.id,
+			communityId: community.id,
+			permissions: 'manage',
+		});
+		expect((await subscribe(admin, member, true)).status).toBe(403);
+		expect((await subscribe(models.willNotBeSubscribed, member, true)).status).toBe(200);
+		expect((await member.reload()).subscribedToActivityDigest).toBe(true);
+		expect((await subscribe(admin, member, true)).status).toBe(200);
+		expect((await subscribe(admin, member, false)).status).toBe(200);
+		expect((await member.reload()).subscribedToActivityDigest).toBe(false);
+		await member.destroy();
+	});
+});
+
 const getHost = (community: any) => `${community.subdomain}.pubpub.org`;
 
 let adminAgent: Awaited<ReturnType<typeof login>>;

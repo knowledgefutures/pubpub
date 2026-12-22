@@ -1,10 +1,11 @@
 import { Router } from 'express';
 
 import { Community, User } from 'server/models';
+import { canSessionUseCommunity } from 'server/requestLimits';
 import { notify } from 'server/spamTag/notifications';
 import { canManipulateSpamTags } from 'server/spamTag/permissions';
 import { upsertSpamTag } from 'server/spamTag/userQueries';
-import { isUserSuperAdmin } from 'server/user/queries';
+import { isSuperAdminAccount } from 'server/user/queries';
 import { ForbiddenError, NotFoundError } from 'server/utils/errors';
 import { getScope } from 'server/utils/queryHelpers';
 import { wrap } from 'server/wrap';
@@ -15,6 +16,7 @@ import {
 	getBanById,
 	getBanByIdAndActor,
 	getBansForCommunity,
+	isCommentByUserInCommunity,
 	updateBanStatus,
 } from './queries';
 
@@ -34,9 +36,16 @@ router.post(
 			throw new ForbiddenError();
 		}
 
-		const targetIsSuperAdmin = await isUserSuperAdmin({ userId });
+		const targetIsSuperAdmin = await isSuperAdminAccount({ userId });
 		if (targetIsSuperAdmin) {
 			return res.status(403).json({ error: 'Cannot ban a platform administrator' });
+		}
+
+		if (
+			sourceThreadCommentId &&
+			!(await isCommentByUserInCommunity(sourceThreadCommentId, userId, communityId))
+		) {
+			return res.status(400).json({ error: 'Source comment not found' });
 		}
 
 		const [bannedUser, actor, community, { spamTag }] = await Promise.all([
@@ -88,6 +97,9 @@ router.put(
 		}
 
 		const ownBan = await getBanByIdAndActor(banId, actorId);
+		if (ownBan && !(await canSessionUseCommunity(actorId, ownBan.communityId))) {
+			throw new ForbiddenError();
+		}
 		if (!ownBan) {
 			const existing = await getBanById(banId);
 			if (!existing) throw new NotFoundError();

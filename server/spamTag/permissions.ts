@@ -1,4 +1,4 @@
-import { isUserSuperAdmin } from 'server/user/queries';
+import { canActAsSuperAdmin } from 'server/user/queries';
 
 type CanManipulateSpamTagOptions = {
 	userId: string;
@@ -6,5 +6,5 @@ type CanManipulateSpamTagOptions = {
 
 export const canManipulateSpamTags = (options: CanManipulateSpamTagOptions) => {
 	const { userId } = options;
-	return isUserSuperAdmin({ userId });
+	return canActAsSuperAdmin({ userId });
 };

@@ -16,7 +16,7 @@ import { getFirebaseToken, getPubDraftDoc } from 'server/utils/firebaseAdmin';
 import { expect } from 'utils/assert';
 
 import { getPubEdgeIncludes } from './pubEdgeOptions';
-import { sanitizePubEdge } from './sanitizePubEdge';
+import { sanitizePubEdges } from './sanitizePubEdge';
 
 export const getPubFirebaseDraft = async (
 	pubData: SanitizedPubData,
@@ -100,16 +100,10 @@ export const getPubCitations = async (
 export const getPubEdges = async (pubData: SanitizedPubData, initialData: InitialData) => {
 	const inboundEdges = expect(pubData.inboundEdges);
 	const outboundEdges = expect(pubData.outboundEdges);
-	const sanitizeEdgeHere = (edge: PubEdgeType) => sanitizePubEdge(initialData, edge);
-
-	const sanitizedInboundEdges = inboundEdges.map(sanitizeEdgeHere).filter((x) => x);
-	const sanitizedOutboundEdges = outboundEdges.map(sanitizeEdgeHere).filter((x) => x);
 
 	const parentPubIds = [
-		...sanitizedOutboundEdges
-			.filter((edge) => !edge?.pubIsParent)
-			.map((edge) => edge?.targetPubId),
-		...sanitizedInboundEdges.filter((edge) => edge?.pubIsParent).map((edge) => edge?.pubId),
+		...outboundEdges.filter((edge) => !edge.pubIsParent).map((edge) => edge.targetPubId),
+		...inboundEdges.filter((edge) => edge.pubIsParent).map((edge) => edge.pubId),
 	].filter(Boolean) as string[];
 
 	const edgeIds = [...inboundEdges, ...outboundEdges].map((edge) => edge.id);
@@ -138,8 +132,11 @@ export const getPubEdges = async (pubData: SanitizedPubData, initialData: Initia
 	});
 
 	return {
-		inboundEdges: sanitizedInboundEdges,
-		outboundEdges: sanitizedOutboundEdges,
-		siblingEdges: siblingEdges.map((edge) => sanitizeEdgeHere(edge.toJSON())).filter((x) => x),
+		inboundEdges,
+		outboundEdges,
+		siblingEdges: sanitizePubEdges(
+			initialData,
+			siblingEdges.map((edge) => edge.toJSON()),
+		) as PubEdgeType[],
 	};
 };

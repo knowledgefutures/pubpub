@@ -3,6 +3,7 @@ import type { Pub } from 'types';
 import React from 'react';
 
 import { usePageContext } from 'utils/hooks';
+import { sanitizeTitleHtml } from 'utils/sanitizeHtml';
 
 type Props = {
 	pubData: Pub;
@@ -18,7 +19,7 @@ const PubTitle = (props: Props) => {
 	const shouldUseHtmlTitle = providedShouldUseHtmlTitle || featureFlags.htmlPubHeaderValues;
 
 	if (shouldUseHtmlTitle && htmlTitle) {
-		return <span dangerouslySetInnerHTML={{ __html: htmlTitle }} />;
+		return <span dangerouslySetInnerHTML={{ __html: sanitizeTitleHtml(htmlTitle) }} />;
 	}
 
 	return <>{title}</>;

@@ -69,8 +69,12 @@ const getSpamTagWhereQuery = (
 
 type OrderFields = (typeof orderableFields)[keyof typeof orderableFields];
 const getQueryOrdering = (ordering: types.SpamCommunityQueryOrdering) => {
-	const { field, direction } = ordering;
-	return [[...orderableFields[field], direction]] as [OrderFields[number], 'ASC' | 'DESC'][];
+	const { field } = ordering;
+	const direction = ordering.direction === 'ASC' ? 'ASC' : 'DESC';
+	const orderableField =
+		orderableFields[field as keyof typeof orderableFields] ??
+		orderableFields['community-created-at'];
+	return [[...orderableField, direction]] as [OrderFields[number], 'ASC' | 'DESC'][];
 };
 
 export const queryCommunitiesForSpamManagement = async (query: types.SpamCommunityQuery) => {

@@ -5,6 +5,7 @@ import { getManyPubs } from 'server/pub/queryMany';
 import { getUserScopeVisits } from 'server/userScopeVisit/queries';
 
 import sanitizeCollection from './collectionSanitize';
+import { stripAccessHashes } from './stripAccessHashes';
 
 type Options = {
 	loadPubs?: number;
@@ -17,9 +18,11 @@ const getCollections = async (initialData: InitialData) => {
 		include: [{ model: ScopeSummary, as: 'scopeSummary' }],
 		order: [['title', 'ASC']],
 	});
-	return collections
-		.map((collection) => sanitizeCollection(collection, initialData))
-		.filter(Boolean) as Collection[];
+	return stripAccessHashes(
+		collections
+			.map((collection) => sanitizeCollection(collection, initialData))
+			.filter((collection): collection is Collection => !!collection),
+	);
 };
 
 const getPubs = async (initialData: InitialData, limit: number): Promise<SanitizedPubData[]> => {

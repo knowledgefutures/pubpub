@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 import { Community } from 'server/models';
-import { isUserSuperAdmin } from 'server/user/queries';
+import { canActAsSuperAdmin } from 'server/user/queries';
 import { ForbiddenError } from 'server/utils/errors';
 import { wrap } from 'server/wrap';
 
@@ -11,7 +11,7 @@ router.put(
 	'/api/exploreFeatured',
 	wrap(async (req, res) => {
 		const { communityId, isFeatured } = req.body;
-		const isSuperAdmin = await isUserSuperAdmin({ userId: req.user?.id });
+		const isSuperAdmin = await canActAsSuperAdmin({ userId: req.user?.id });
 		if (!isSuperAdmin) {
 			throw new ForbiddenError();
 		}

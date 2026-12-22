@@ -1,7 +1,7 @@
 import type { InitialData } from 'types';
 
 import { Collection, CollectionPub, ScopeSummary } from 'server/models';
-import { getManyPubs } from 'server/pub/queryMany';
+import { canViewAllPubs, getManyPubs, queryPubIds } from 'server/pub/queryMany';
 import { expect } from 'utils/assert';
 
 import { stripAccessHashes } from './stripAccessHashes';
@@ -20,9 +20,19 @@ const getCollection = async (collectionId: string) => {
 	return stripAccessHashes(collection.toJSON());
 };
 
-const getCollectionPubs = async (collectionId: string) => {
-	const collectionPubs = await CollectionPub.findAll({ where: { collectionId } });
-	return collectionPubs.map((cp) => cp.toJSON());
+const getCollectionPubs = async (initialData: InitialData, collectionId: string) => {
+	const collectionPubs = (await CollectionPub.findAll({ where: { collectionId } })).map((cp) =>
+		cp.toJSON(),
+	);
+	if (canViewAllPubs(initialData, collectionId)) {
+		return collectionPubs;
+	}
+	const visiblePubIds = await queryPubIds({
+		communityId: initialData.communityData.id,
+		scopedCollectionId: collectionId,
+		visibleToUserId: initialData.loginData.id,
+	});
+	return collectionPubs.filter((cp) => visiblePubIds.includes(cp.pubId));
 };
 
 const getPubs = async (initialData: InitialData, collectionId: string, limit: number) => {
@@ -50,7 +60,7 @@ export const getCollectionOverview = async (initialData: InitialData, options: O
 
 	const [collection, collectionPubs, pubs] = await Promise.all([
 		getCollection(collectionId),
-		getCollectionPubs(collectionId),
+		getCollectionPubs(initialData, collectionId),
 		getPubs(initialData, collectionId, loadPubs),
 	]);
 

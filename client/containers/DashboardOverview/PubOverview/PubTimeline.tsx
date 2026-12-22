@@ -8,6 +8,7 @@ import { Icon, Timeline, TimelineCondenser, TimelineItem } from 'components';
 import { pubUrl } from 'utils/canonicalUrls';
 import { formatDate } from 'utils/dates';
 import { usePageContext } from 'utils/hooks';
+import { sanitizeRichHtml } from 'utils/sanitizeHtml';
 
 import './pubTimeline.scss';
 
@@ -74,7 +75,9 @@ const PubTimeline = (props: Props) => {
 							<summary>Release notes</summary>
 							<div
 								className="content"
-								dangerouslySetInnerHTML={{ __html: release.noteText }}
+								dangerouslySetInnerHTML={{
+									__html: sanitizeRichHtml(release.noteText),
+								}}
 							/>
 						</details>
 					)

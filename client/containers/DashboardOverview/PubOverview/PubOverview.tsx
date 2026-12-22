@@ -13,6 +13,7 @@ import { getDashUrl } from 'utils/dashboard';
 import { formatDate } from 'utils/dates';
 import { usePageContext } from 'utils/hooks';
 import { getPubLatestReleaseDate, getPubPublishedDateString } from 'utils/pub/pubDates';
+import { sanitizeTitleHtml } from 'utils/sanitizeHtml';
 
 import PubTimeline from './PubTimeline';
 
@@ -139,7 +140,7 @@ const PubOverview = (props: Props) => {
 							{featureFlags.htmlPubHeaderValues ? (
 								<span
 									dangerouslySetInnerHTML={{
-										__html: htmlDescription ?? description ?? '',
+										__html: sanitizeTitleHtml(htmlDescription ?? description),
 									}}
 								/>
 							) : (

@@ -82,7 +82,7 @@ describe('/api/users', () => {
 	it('does not allow a user to register as a superadmin', async () => {
 		const { email, hash } = models.signup;
 		const agent = await login();
-		await agent
+		const { body } = await agent
 			.post('/api/users')
 			.send({
 				email,
@@ -93,6 +93,9 @@ describe('/api/users', () => {
 				isSuperAdmin: true,
 			})
 			.expect(201);
+		expect(body.id).toBeTruthy();
+		expect(Object.keys(body)).not.toEqual(expect.arrayContaining(['hash']));
+		expect(Object.keys(body)).not.toEqual(expect.arrayContaining(['salt']));
 		const createdUser = await User.findOne({ where: { email } });
 		expect(createdUser?.isSuperAdmin).toEqual(false);
 	});

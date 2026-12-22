@@ -1,6 +1,7 @@
 import { initServer } from '@ts-rest/express';
 
 import { Community, User } from 'server/models';
+import { getRequestToken } from 'server/requestLimits';
 import { BadRequestError, ForbiddenError, NotFoundError } from 'server/utils/errors';
 import { contract } from 'utils/api/contract';
 import { ensureUserIsCommunityAdmin } from 'utils/ensureUserIsCommunityAdmin';
@@ -12,8 +13,21 @@ const s = initServer();
 
 const PUBLIC_ATTRIBUTES = ['id', 'userId', 'communityId', 'lastFour', 'expiresAt', 'createdAt'];
 
+const getTokenCommunityQuery = () => {
+	const token = getRequestToken();
+	return token ? { communityId: token.communityId } : {};
+};
+
 export const authTokenServer = s.router(contract.authToken, {
 	create: async ({ body, req }) => {
+		if (getRequestToken()) {
+			throw new ForbiddenError(new Error('Tokens cannot be created with a token'));
+		}
+		// A token would outlast the visit.
+		if (req.staffVisit) {
+			throw new ForbiddenError(new Error('Tokens cannot be created during a staff visit'));
+		}
+
 		const community = await ensureUserIsCommunityAdmin({
 			user: req.user,
 			id: body.communityId,
@@ -67,7 +81,7 @@ export const authTokenServer = s.router(contract.authToken, {
 		}
 
 		const tokens = await AuthToken.findAll({
-			where: { userId: req.user.id },
+			where: { userId: req.user.id, ...getTokenCommunityQuery() },
 			attributes: PUBLIC_ATTRIBUTES,
 			include: [
 				{
@@ -118,7 +132,7 @@ export const authTokenServer = s.router(contract.authToken, {
 		const { id: tokenId } = params;
 
 		const authToken = await AuthToken.findOne({
-			where: { id: tokenId, userId: req.user.id },
+			where: { id: tokenId, userId: req.user.id, ...getTokenCommunityQuery() },
 		});
 
 		if (!authToken) {

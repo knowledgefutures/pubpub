@@ -2,7 +2,6 @@ import type * as types from 'types';
 
 import React from 'react';
 
-import { minify } from 'html-minifier';
 import juice from 'juice';
 import flow from 'lodash.flow';
 import omit from 'lodash.omit';
@@ -137,29 +136,15 @@ const inlineStylesWithMarkup = (emailMarkup: React.ReactNode, extraStyles: strin
 		<StyleSheetManager sheet={stylesheet.instance}>{emailMarkup}</StyleSheetManager>,
 	);
 	const basicStyles = stylesheet.getStyleTags();
-	const fullSize = juice(
+	return juice(
 		`<head><meta charset="utf-8"/>${basicStyles}</head>${renderedStringFromEmailMarkup}`,
 		{
 			extraCss: `${reset} ${globals} ${extraStyles}`,
 		},
 	);
-	return minify(fullSize, {
-		collapseWhitespace: true,
-		maxLineLength: 700,
-		collapseBooleanAttributes: true,
-		minifyCSS: true,
-		processConditionalComments: true,
-		removeAttributeQuotes: true,
-		removeComments: true,
-		removeEmptyAttributes: true,
-		removeOptionalTags: true,
-		removeRedundantAttributes: true,
-		removeTagWhitespace: true,
-		useShortDoctype: true,
-	});
 };
 
-const render = (emailMarkup: React.ReactNode, extraStyles = '') => {
+export const renderEmail = (emailMarkup: React.ReactNode, extraStyles = '') => {
 	return `<!DOCTYPE html><html lang="en">${inlineStylesWithMarkup(
 		emailMarkup,
 		extraStyles,
@@ -174,7 +159,7 @@ export const renderDigestEmail = async (community: types.Community, options: Get
 	) {
 		return null;
 	}
-	return render(
+	return renderEmail(
 		Digest({
 			community,
 			...digestData,

@@ -1,5 +1,6 @@
 import { env } from 'server/env';
 import { Collection, Community, Member, Page, ScopeSummary, SpamTag } from 'server/models';
+import { withAccessHashes } from 'server/utils/accessHashes';
 import { isProd } from 'utils/environment';
 
 export async function logg<T>(
@@ -79,7 +80,10 @@ export default async function communityGet(locationData, whereQuery) {
 		Page.findAll({
 			where: { communityId: community.id },
 			raw: true,
-			attributes: { exclude: ['updatedAt', 'communityId', 'layout'] },
+			attributes: {
+				...withAccessHashes(Page),
+				exclude: ['updatedAt', 'communityId', 'layout'],
+			},
 		}),
 		Collection.findAll({
 			where: { communityId: community.id },

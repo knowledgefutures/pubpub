@@ -6,6 +6,7 @@ import Html from 'server/Html';
 import { ForbiddenError, handleErrors, NotFoundError } from 'server/utils/errors';
 import { getInitialData } from 'server/utils/initData';
 import { getPage } from 'server/utils/queryHelpers';
+import { stripAccessHashes } from 'server/utils/queryHelpers/stripAccessHashes';
 import { hostIsValid } from 'server/utils/routes';
 import { generateMetaComponents, renderToNodeStream } from 'server/utils/ssr';
 
@@ -28,16 +29,20 @@ router.get(['/dash/pages/:subMode'], async (req, res, next) => {
 			initialData,
 		});
 
-		if (!pageData.id) {
+		if (!initialData.communityData.pages.some((page) => page.id === pageData.id)) {
 			throw new NotFoundError();
 		}
+
+		// The link is only shown for a private Page, and community managers can make a Page private
+		const showsLink =
+			initialData.scopeData.activePermissions.canManageCommunity || !pageData.isPublic;
 
 		return renderToNodeStream(
 			res,
 			<Html
 				chunkName="DashboardPage"
 				initialData={initialData}
-				viewData={{ pageData }}
+				viewData={{ pageData: showsLink ? pageData : stripAccessHashes(pageData) }}
 				headerComponents={generateMetaComponents({
 					initialData,
 					title: `Pages · ${pageData.title}`,

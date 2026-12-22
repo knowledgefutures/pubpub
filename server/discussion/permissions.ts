@@ -15,8 +15,8 @@ export const getCreatePermission = async ({
 		return false;
 	}
 
-	const pub = await Pub.findOne({ where: { id: pubId } });
-	const hasAccessHash = pub?.commentHash === commentAccessHash;
+	const pub = await Pub.findOne({ where: { id: pubId }, attributes: ['id', 'commentHash'] });
+	const hasAccessHash = !!commentAccessHash && pub?.commentHash === commentAccessHash;
 	const [scopeData] = await Promise.all([
 		getScope({
 			communityId,

@@ -8,9 +8,15 @@
 
 import { Router } from 'express';
 
+import { redirectUncached } from 'server/utils/redirectUncached';
+import { safeReturnTo } from 'server/utils/returnTo';
+
 export const router = Router();
 
 router.get('/login', (req, res) => {
-	const returnTo = req.query.redirect || req.query.return_to || '/';
-	return res.redirect(`/auth/login?return_to=${encodeURIComponent(String(returnTo))}`);
+	const returnTo = safeReturnTo(req.query.redirect || req.query.return_to);
+	return redirectUncached(
+		res,
+		req.user ? returnTo : `/auth/login?return_to=${encodeURIComponent(returnTo)}`,
+	);
 });

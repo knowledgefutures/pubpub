@@ -28,7 +28,7 @@ import { waitForWorkerTask } from 'server/workerTask/queries';
 import { expect } from 'utils/assert';
 import { asyncForEach } from 'utils/async';
 import { getReadableDateInYear } from 'utils/dates';
-import { generateHash } from 'utils/hashes';
+import { generateAccessHash, generateHash } from 'utils/hashes';
 import { slugifyString } from 'utils/strings';
 
 export const createPub = async (
@@ -57,10 +57,10 @@ export const createPub = async (
 				title: title ?? `${titleKind} on ${dateString}`,
 				slug: newPubSlug,
 				communityId,
-				viewHash: generateHash(8),
-				editHash: generateHash(8),
-				reviewHash: generateHash(8),
-				commentHash: generateHash(8),
+				viewHash: generateAccessHash(),
+				editHash: generateAccessHash(),
+				reviewHash: generateAccessHash(),
+				commentHash: generateAccessHash(),
 				draftId: draft.id,
 				...restArgs,
 			},

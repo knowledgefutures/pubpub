@@ -39,6 +39,7 @@ import CmsModeBanner from './CmsModeBanner';
 import getPaths from './paths';
 import SideMenu from './SideMenu';
 import SpamBanner from './SpamBanner';
+import StaffVisitBanner from './StaffVisitBanner';
 import { usePageState } from './usePageState';
 
 import '../../styles/base.scss';
@@ -146,16 +147,22 @@ const App = (props: Props) => {
 				>
 					<RKProvider>
 						<div id="app" className={classNames({ dashboard: isDashboard })}>
-							{communityData.spamTag &&
-								communityData.spamTag.status !== 'confirmed-not-spam' && (
-									<SpamBanner
-										spamTag={communityData.spamTag}
-										communityId={communityData.id}
-										canAdminCommunity={
-											scopeData.activePermissions.canAdminCommunity
-										}
-									/>
+							<div className="bottom-banners">
+								{loginData.isStaffVisit && (
+									<StaffVisitBanner communityTitle={communityData.title} />
 								)}
+								{communityData.spamTag &&
+									communityData.spamTag.status !== 'confirmed-not-spam' && (
+										<SpamBanner
+											spamTag={communityData.spamTag}
+											communityId={communityData.id}
+											canAdminCommunity={
+												scopeData.activePermissions.canAdminCommunity
+											}
+										/>
+									)}
+								{showCmsModeBanner && <CmsModeBanner />}
+							</div>
 							<AccentStyle communityData={communityData} isNavHidden={!showNav} />
 							{(locationData.isDuqDuq || locationData.isQubQub) && (
 								<div className="duqduq-warning">Development Environment</div>
@@ -164,7 +171,6 @@ const App = (props: Props) => {
 							<LegalBanner />
 							{showHeader && header}
 							{showNav && <NavBar />}
-							{showCmsModeBanner && <CmsModeBanner />}
 							{isDashboard && (
 								<MobileAware
 									mobile={({ className }) => (

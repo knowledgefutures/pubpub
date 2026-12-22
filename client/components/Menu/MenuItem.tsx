@@ -4,6 +4,8 @@ import { Classes, Icon } from '@blueprintjs/core';
 import classNames from 'classnames';
 import * as RK from 'reakit/Menu';
 
+import { safeHref } from 'utils/safeUrls';
+
 import { Menu, type MenuProps } from './Menu';
 import { MenuContext } from './menuContexts';
 
@@ -34,7 +36,7 @@ const DisplayMenuItem = React.forwardRef((props: DisplayMenuItemProps, ref) => {
 		disabled = false,
 		hasSubmenu = false,
 		submenuDirection = 'right',
-		href,
+		href: providedHref,
 		icon = null,
 		onClick = null,
 		onDismiss = null,
@@ -43,6 +45,8 @@ const DisplayMenuItem = React.forwardRef((props: DisplayMenuItemProps, ref) => {
 		textClassName = '',
 		...restProps
 	} = props;
+
+	const href = safeHref(providedHref);
 
 	const label = hasSubmenu ? (
 		<Icon icon={submenuDirection === 'left' ? 'caret-left' : 'caret-right'} />

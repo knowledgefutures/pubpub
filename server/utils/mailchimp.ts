@@ -1,6 +1,7 @@
 import md5 from 'crypto-js/md5';
 
 import { env } from 'server/env';
+import { pathSegment } from 'utils/pathSegment';
 
 const key = env.MAILCHIMP_API_KEY;
 
@@ -15,7 +16,7 @@ const emailHash = (email) => {
 const ensureTags = async (listId: string, memberId: string, sentTags: string[]) => {
 	const tagsArr = sentTags.map((val) => ({ name: val, status: 'active' as const }));
 	try {
-		await fetch(`${base}/${listId}/members/${memberId}/tags`, {
+		await fetch(`${base}/${pathSegment(listId)}/members/${pathSegment(memberId)}/tags`, {
 			method: 'POST',
 			headers: {
 				Authorization: authHeader,
@@ -30,7 +31,7 @@ const ensureTags = async (listId: string, memberId: string, sentTags: string[]) 
 
 export const subscribeUser = async (email, list, tags) => {
 	const subHash = emailHash(email);
-	const response = await fetch(`${base}/${list}/members/${subHash}`, {
+	const response = await fetch(`${base}/${pathSegment(list)}/members/${subHash}`, {
 		method: 'PUT',
 		headers: {
 			Authorization: authHeader,
@@ -56,7 +57,7 @@ export const subscribeUser = async (email, list, tags) => {
 };
 
 export const getListGrowth = async (list) => {
-	const url = new URL(`${base}/${list}/growth-history`);
+	const url = new URL(`${base}/${pathSegment(list)}/growth-history`);
 	url.searchParams.set('sort_field', 'month');
 	url.searchParams.set('sort_dir', 'asc');
 

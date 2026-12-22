@@ -51,7 +51,7 @@ export function applyKfBan(userId: string, banReason?: string | null) {
 }
 
 export async function handleUserUpdated(data: any, res: any) {
-	const { userId, givenName, familyName, displayName, email, image } = data;
+	const { userId, givenName, familyName, displayName, email, image, role } = data;
 
 	if (!userId) {
 		return res.status(400).json({ error: 'userId is required' });
@@ -69,6 +69,13 @@ export async function handleUserUpdated(data: any, res: any) {
 		email,
 	});
 	if (image !== undefined) updates.avatar = image;
+	// Sign-in grants superadmin; this only takes it away.
+	if (role !== undefined && role !== 'admin') updates.isSuperAdmin = false;
+
+	// Sessions are stored under the email address.
+	if (updates.email !== undefined && user.email && updates.email !== user.email) {
+		await deleteSessionsForUser(user.email);
+	}
 
 	if (Object.keys(updates).length > 0) {
 		await user.update(updates);

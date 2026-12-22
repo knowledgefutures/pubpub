@@ -1,4 +1,4 @@
-import { SpamTag, User } from 'server/models';
+import { Pub, SpamTag, User } from 'server/models';
 import { expectCreatedActivityItem, login, modelize, setup, teardown } from 'stubstub';
 
 const models = modelize`
@@ -162,6 +162,20 @@ it('forbids guests from adding comments to threads with visibility=members', asy
 		.expect(403);
 });
 
+it('does not take an empty comment hash as access to a Pub without one', async () => {
+	const { pub, guest, membersDiscussion, membersThread } = models;
+	const { commentHash } = pub;
+	await Pub.update({ commentHash: null }, { where: { id: pub.id } });
+	const agent = await login(guest);
+	const body = {
+		...createThreadComment({ discussion: membersDiscussion, thread: membersThread }),
+		commentAccessHash: null,
+	};
+	await agent.post('/api/threadComment').send(body).expect(403);
+	await agent.post('/api/discussions').send(body).expect(403);
+	await Pub.update({ commentHash }, { where: { id: pub.id } });
+});
+
 it('allows members to add to threads with visibility=members', async () => {
 	const { someMember, membersDiscussion, membersThread } = models;
 	const agent = await login(someMember);
@@ -265,4 +279,19 @@ it('bans new accounts that post thread comments with links', async () => {
 		source: 'thread-comment',
 		value: 'https://spam.example',
 	});
+});
+
+it('refuses an edit whose content is not a document', async () => {
+	const { chattyUser, membersDiscussion, membersThread, existingComment } = models;
+	const agent = await login(chattyUser);
+	const request = createThreadComment({
+		discussion: membersDiscussion,
+		thread: membersThread,
+		threadComment: existingComment,
+	});
+	await agent
+		.put('/api/threadComment')
+		.send({ ...request, content: { type: 'nope' } })
+		.expect(400);
+	await agent.put('/api/threadComment').send(request).expect(200);
 });

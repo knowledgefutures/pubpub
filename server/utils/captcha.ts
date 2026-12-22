@@ -1,4 +1,4 @@
-import { verifySolution } from 'altcha-lib';
+import { createChallenge, extractParams, verifySolution } from 'altcha-lib';
 
 import { env } from 'server/env';
 import { isProd } from 'utils/environment';
@@ -32,9 +32,39 @@ export const getAltchaHmacKey = (): string => {
 
 export const isCaptchaBypassed = (): boolean => env.BYPASS_CAPTCHA;
 
+const MAX_NUMBER = 100000;
+const EXPIRES_AFTER_MS = 10 * 60 * 1000;
+
+export const createCaptchaChallenge = () =>
+	createChallenge({
+		hmacKey: getAltchaHmacKey(),
+		maxNumber: MAX_NUMBER,
+		expires: new Date(Date.now() + EXPIRES_AFTER_MS),
+	});
+
+// Signatures of accepted solutions and when they expire, per process.
+const usedSignatures = new Map<string, number>();
+
+const markSolutionUsed = (payload: string) => {
+	const now = Date.now();
+	for (const [signature, expiresAt] of usedSignatures) {
+		if (expiresAt > now) break;
+		usedSignatures.delete(signature);
+	}
+	const { signature } = JSON.parse(atob(payload));
+	const expires = Number(extractParams(payload).expires) * 1000;
+	if (!expires || usedSignatures.has(signature)) return false;
+	usedSignatures.set(signature, expires);
+	return true;
+};
+
 export const verifyCaptchaPayload = async (payload: unknown): Promise<boolean> => {
 	if (isCaptchaBypassed()) return true;
 	if (!payload || typeof payload !== 'string') return false;
 	const hmacKey = getAltchaHmacKey();
-	return verifySolution(payload, hmacKey);
+	try {
+		return (await verifySolution(payload, hmacKey)) && markSolutionUsed(payload);
+	} catch {
+		return false;
+	}
 };

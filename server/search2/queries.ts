@@ -148,7 +148,7 @@ export const searchPubs = async (
       FROM "Pubs" p
       INNER JOIN "Communities" c ON c.id = p."communityId"
       LEFT JOIN "SpamTags" st ON st.id = c."spamTagId"
-      WHERE (st.status IS NULL OR st.status != 'confirmed')
+      WHERE (st.status IS NULL OR st.status != 'confirmed-spam')
         AND p."searchVector" IS NOT NULL
         AND p."searchVector" @@ to_tsquery('english', :tsQuery)
         AND EXISTS (SELECT 1 FROM "Releases" r WHERE r."pubId" = p.id)
@@ -264,7 +264,7 @@ export const searchCommunities = async (
       count(*) OVER() AS total
     FROM "Communities" c
     LEFT JOIN "SpamTags" st ON st.id = c."spamTagId"
-    WHERE (st.status IS NULL OR st.status != 'confirmed')
+    WHERE (st.status IS NULL OR st.status != 'confirmed-spam')
       AND c."searchVector" IS NOT NULL
       AND c."searchVector" @@ to_tsquery('english', :tsQuery)
     ORDER BY rank DESC

@@ -1,12 +1,28 @@
 import type { Request, Response } from 'express';
 
-import { isDuqDuq, isProd } from 'utils/environment';
+import { setCacheCookie } from 'utils/caching/cacheCookie';
+import { getPPLic } from 'utils/caching/getHashedUserId';
+import { schedulePurge } from 'utils/caching/schedulePurgeWithSentry';
 
-export const logout = (req: Request, res: Response) => {
+import { defer } from './deferred';
+import { deleteSessionsByKfSessionId } from './session';
+
+/** Signs out on this host, and ends the sessions of the same KF login on other hosts. */
+export const logout = async (req: Request, res: Response) => {
+	const { user, session } = req;
+	const { kfSessionId } = session;
 	res.cookie('gdpr-consent-survives-login', 'no');
-	res.cookie('pp-lic', 'pp-lo', {
-		...(isProd() && req.hostname.indexOf('pubpub.org') > -1 && { domain: '.pubpub.org' }),
-		...(isDuqDuq() && req.hostname.indexOf('pubpub.org') > -1 && { domain: '.duqduq.org' }),
-	});
+	setCacheCookie(req, res, null);
 	req.logout();
+	delete session.kfSessionId;
+	delete session.kfRefreshToken;
+	delete session.kfNextCheck;
+	delete session.requestedStaffVisit;
+	delete session.staffVisit;
+	if (kfSessionId) {
+		await deleteSessionsByKfSessionId(kfSessionId);
+	}
+	if (user) {
+		defer(() => schedulePurge(getPPLic(user)));
+	}
 };

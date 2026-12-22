@@ -31,17 +31,30 @@ if (appCommit) {
 }
 
 import { errorMiddleware, HTTPStatusError } from 'server/utils/errors';
+import { redirectUncached } from 'server/utils/redirectUncached';
 
 if (env.NODE_ENV !== 'test') {
 	require('server/utils/serverModuleOverwrite');
 }
 
 import { RAW_BODY_PATHS } from './kf/consoleToken';
+import { accountRoutes } from './middleware/accountRoutes';
 import { communityBanGuard } from './middleware/communityBanGuard';
 import { deduplicateSlash } from './middleware/deduplicateSlash';
+import { frameHeadersMiddleware } from './middleware/frameHeaders';
+import { hostHeadersMiddleware } from './middleware/hostHeaders';
 import { importExportPauseGuard } from './middleware/importExportPause';
 import { kfSessionCheckMiddleware } from './middleware/kfSessionCheck';
 import { rateLimitMiddleware } from './middleware/rateLimits';
+import {
+	expireOldSessionCookie,
+	newSessionOnLogin,
+	SESSION_COOKIE,
+	sameHostGuard,
+	sessionHostMiddleware,
+} from './middleware/sessionGuards';
+import { singleIdGuard } from './middleware/singleIdGuard';
+import { staffRightsMiddleware } from './middleware/staffRights';
 import { blocklistMiddleware } from './utils/blocklist';
 
 import './hooks';
@@ -57,7 +70,7 @@ const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
 
 	if (err.message.indexOf('UseCustomDomain:') === 0) {
 		const customDomain = err.message.split(':')[1];
-		return res.redirect(`https://${customDomain}${req.originalUrl}`);
+		return redirectUncached(res, `https://${customDomain}${req.originalUrl}`);
 	}
 	// Log the error if we're testing. Normally this is handled in the error middleware, but
 	// that isn't active while handling individual requests in a test environment.
@@ -72,6 +85,8 @@ import { createExpressEndpoints, RequestValidationError } from '@ts-rest/express
 
 import { contract } from 'utils/api/contract';
 import { server } from 'utils/api/server';
+
+appRouter.use(hostHeadersMiddleware({ isProduction: env.NODE_ENV === 'production' }));
 
 // just hardcoded blocking, very bad, but we really need it
 // set BLOCKLIST_IP_ADDRESSES to comma separated list of ips (or partial ips) to block
@@ -118,13 +133,14 @@ appRouter.use(noSlash());
 appRouter.use(
 	express.json({
 		limit: '50mb',
+		inflate: false,
 		// The console signs a hash of the raw body; keep it where that is checked.
 		verify: (req: any, _res, buf) => {
 			if (RAW_BODY_PATHS.has(req.originalUrl.split('?')[0])) req.rawBody = buf;
 		},
 	}),
 );
-appRouter.use(express.urlencoded({ limit: '50mb', extended: true }));
+appRouter.use(express.urlencoded({ limit: '1mb', extended: true, inflate: false }));
 appRouter.use(cookieParser());
 
 /* --------------------- */
@@ -135,6 +151,7 @@ import { fromZodError } from 'zod-validation-error';
 
 import { purgeMiddleware } from 'utils/caching/purgeMiddleware';
 import { readOnlyMiddleware } from 'utils/caching/readOnlyMiddleware';
+import { refreshCacheCookie } from 'utils/caching/refreshCacheCookie';
 import { schedulePurge } from 'utils/caching/schedulePurgeWithSentry';
 
 import { abortStorage } from './abort';
@@ -149,6 +166,7 @@ appRouter.use('/api/health', (req, res) => {
 
 appRouter.use(
 	session({
+		name: SESSION_COOKIE,
 		secret: env.SESSION_SECRET ?? 'sessionsecret',
 		resave: false,
 		saveUninitialized: false,
@@ -163,10 +181,11 @@ appRouter.use(
 		// global `app.set('trust proxy')`, it leaves req.hostname untouched
 		// so community routing keeps working.
 		proxy: true,
-		store: env.NODE_ENV !== 'test' ? new SequelizeStore({ db: sequelize }) : undefined,
+		store: new SequelizeStore({ db: sequelize }),
 		cookie: {
 			path: '/',
 			httpOnly: true,
+			sameSite: 'lax',
 			secure: env.NODE_ENV === 'production',
 			maxAge:
 				env.NODE_ENV === 'production'
@@ -176,31 +195,12 @@ appRouter.use(
 	}),
 );
 
-appRouter.use((req, res, next) => {
-	/* If on a pubpub/duqduq domain, set the session cookie to be accessible */
-	/* across all subdomains to maintain login. Especially important when */
-	/* creating communities. */
-	const hostname = req.headers.communityhostname || req.hostname;
-	const onPlatformDomain =
-		hostname.indexOf('.pubpub.org') > -1 || hostname.indexOf('.duqduq.org') > -1;
-	if (onPlatformDomain) {
-		/* Fastly maps *.duqduq.org → *.pubpub.org at the edge, so the */
-		/* hostname seen here can read ".pubpub.org" even on the duqduq */
-		/* deployment. Pick the parent domain from the deployment env (the */
-		/* same way the pp-lic cookie does) rather than the rewritten */
-		/* hostname — otherwise the session cookie gets pinned to */
-		/* .pubpub.org and is never sent back to *.duqduq.org, which traps */
-		/* the user in an infinite silent re-auth loop. */
-		req.session.cookie.domain = isDuqDuq() ? '.duqduq.org' : '.pubpub.org';
-	}
-	next();
-});
-
 /* ------------------- */
 /* Configure app login */
 /* ------------------- */
 appRouter.use(passport.initialize());
 appRouter.use(passport.session());
+appRouter.use(newSessionOnLogin());
 
 passport.use(User.createStrategy());
 passport.use('zotero', zoteroAuthStrategy());
@@ -297,10 +297,16 @@ appRouter.use((req, res, next) => {
 	next();
 });
 
+appRouter.use(frameHeadersMiddleware());
+appRouter.use(expireOldSessionCookie());
+appRouter.use(sessionHostMiddleware());
+appRouter.use(sameHostGuard());
+appRouter.use(staffRightsMiddleware());
 appRouter.use(authTokenMiddleware);
 
 /** Set up purge middleware before api routes are initialized and after hostname is set */
 appRouter.use(purgeMiddleware(schedulePurge));
+appRouter.use(refreshCacheCookie());
 
 appRouter.use(readOnlyMiddleware());
 appRouter.use(importExportPauseGuard());
@@ -336,6 +342,7 @@ appRouter.use((req, res, next) => {
 	next();
 });
 appRouter.use(rateLimitMiddleware());
+appRouter.use(accountRoutes);
 /* ------------------------- */
 /* Create ts-rest api routes */
 /* ------------------------- */
@@ -371,6 +378,7 @@ createExpressEndpoints(contractWithoutCustomScript, server, appRouter, {
 import { apiRouter } from './apiRoutes';
 import { rootRouter } from './routes';
 
+appRouter.use('/api', singleIdGuard());
 appRouter.use(apiRouter);
 appRouter.use(rootRouter);
 

@@ -35,10 +35,12 @@ import {
 	User,
 } from 'server/models';
 import { storeExport } from 'server/privateExport/storage';
+import { withAccessHashes } from 'server/utils/accessHashes';
 import { sendCommunityExportReadyEmail } from 'server/utils/email';
 import { mainSiteHost } from 'server/utils/email/baseUrl';
 import { getPubDraftDoc } from 'server/utils/firebaseAdmin';
 import { buildPubOptions } from 'server/utils/queryHelpers';
+import { stripAccessHashes } from 'server/utils/queryHelpers/stripAccessHashes';
 import { updateWorkerTask } from 'server/workerTask/queries';
 import { communityUrl } from 'utils/canonicalUrls';
 import ensureUserForAttribution from 'utils/ensureUserForAttribution';
@@ -508,6 +510,7 @@ const createPubStream = async (pubs: Pub[], batchSize = 100) => {
 								getReviews: true,
 								getDraft: true,
 								getFacets: true,
+								getAccessHashes: true,
 								getEdgesOptions: {
 									includeTargetPub: true,
 								},
@@ -581,6 +584,8 @@ const createPubStream = async (pubs: Pub[], batchSize = 100) => {
 
 				return {
 					...pubJson,
+					outboundEdges: stripAccessHashes(pubJson.outboundEdges),
+					inboundEdges: stripAccessHashes(pubJson.inboundEdges),
 					facets,
 					draft: {
 						...pubJson.draft,
@@ -714,6 +719,7 @@ const getCommunityData = async (communityId: string) => {
 			depositTargets,
 		] = await Promise.all([
 			Community.findByPk(communityId, {
+				attributes: withAccessHashes(Community),
 				transaction: trx,
 				include: [
 					{ model: ScopeSummary, as: 'scopeSummary' },
@@ -738,6 +744,7 @@ const getCommunityData = async (communityId: string) => {
 			}),
 			Collection.findAll({
 				where: { communityId },
+				attributes: withAccessHashes(Collection),
 				transaction: trx,
 				include: [
 					{
@@ -769,6 +776,7 @@ const getCommunityData = async (communityId: string) => {
 			}),
 			Page.findAll({
 				where: { communityId },
+				attributes: withAccessHashes(Page),
 				transaction: trx,
 			}),
 			ActivityItem.findAll({

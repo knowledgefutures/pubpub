@@ -73,13 +73,19 @@ setup(beforeAll, async () => {
 
 teardown(afterAll);
 
+const makeContent = (text: string) => ({
+	type: 'doc',
+	attrs: { meta: {} },
+	content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+});
+
 const makeDiscussion = ({
 	pub,
 	visibilityAccess,
 	discussionId,
 	threadNumber,
 	title = 'Uhh yeah a title',
-	content = 'Some test content',
+	content = makeContent('Some test content'),
 	historyKey = 0,
 	...whateverElse
 }: {
@@ -88,7 +94,7 @@ const makeDiscussion = ({
 	discussionId?: string;
 	threadNumber?: number;
 	title?: string;
-	content?: string;
+	content?: unknown;
 	text?: string;
 	historyKey?: number;
 	initAnchorData?: {
@@ -150,6 +156,26 @@ it('forbids guests from making comments with visibilityAccess=members', async ()
 		.post('/api/discussions')
 		.send(makeDiscussion({ pub: draftPub, text: 'Hello world!', visibilityAccess: 'members' }))
 		.expect(403);
+});
+
+it.each([
+	['a string'],
+	[{ type: 'nope' }],
+	[
+		{
+			type: 'doc',
+			content: [{ type: 'image', attrs: { caption: 1, url: {} } }, { type: 'nope' }],
+		},
+	],
+])('refuses content that is not a document', async (content) => {
+	const { guest, releasePub } = models;
+	const agent = await login(guest);
+	const count = await Discussion.count({ where: { pubId: releasePub.id } });
+	await agent
+		.post('/api/discussions')
+		.send(makeDiscussion({ pub: releasePub, text: 'Hi', visibilityAccess: 'public', content }))
+		.expect(400);
+	expect(await Discussion.count({ where: { pubId: releasePub.id } })).toEqual(count);
 });
 
 it('creates a database entry (and an ActivityItem)', async () => {

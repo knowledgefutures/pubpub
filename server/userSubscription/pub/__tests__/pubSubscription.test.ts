@@ -3,7 +3,9 @@ import { login, modelize, setup, teardown } from 'stubstub';
 
 const models = modelize`
     Community {
-        Pub pub {}
+        Pub pub {
+            Release {}
+        }
         Pub otherPub {
             UserSubscription existingSubscription {
                 user: user

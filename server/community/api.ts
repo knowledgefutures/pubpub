@@ -5,9 +5,11 @@ import { setSubdomain } from 'server/dev/api';
 import { Community, User, WorkerTask } from 'server/models';
 import { newExportKey } from 'server/privateExport/storage';
 import { updateDiscussionCreationAccess } from 'server/publicPermissions/queries';
+import { canActAsSuperAdmin, canActAsSuperAdminInCommunity } from 'server/user/queries';
 import { verifyCaptchaPayload } from 'server/utils/captcha';
 import { BadRequestError, ForbiddenError, NotFoundError } from 'server/utils/errors';
 import { handleHoneypotTriggered, isHoneypotFilled } from 'server/utils/honeypot';
+import { stripAccessHashes } from 'server/utils/queryHelpers/stripAccessHashes';
 import { addWorkerTask } from 'server/utils/workers';
 import { contract } from 'utils/api/contract';
 import { expect } from 'utils/assert';
@@ -67,7 +69,11 @@ export const communityServer = s.router(contract.community, {
 			},
 		});
 
-		if (!req.user?.dataValues.isSuperAdmin && recentExportCount >= MAX_DAILY_EXPORTS) {
+		const isExportLimited = !(await canActAsSuperAdminInCommunity({
+			userId: req.user?.id,
+			communityId: community.id,
+		}));
+		if (isExportLimited && recentExportCount >= MAX_DAILY_EXPORTS) {
 			throw new Error('You have reached the maximum number of daily exports.');
 		}
 
@@ -113,7 +119,7 @@ export const communityServer = s.router(contract.community, {
 		const community = expect(await findCommunityByHostname(req.hostname));
 
 		return {
-			body: [community],
+			body: [stripAccessHashes(community)],
 			status: 200,
 		};
 	},
@@ -125,7 +131,7 @@ export const communityServer = s.router(contract.community, {
 		}
 
 		return {
-			body: community,
+			body: stripAccessHashes(community),
 			status: 200,
 		};
 	},
@@ -166,9 +172,9 @@ export const communityServer = s.router(contract.community, {
 				if (org && org.communityCreationEnabled) {
 					// Server-side domain validation: user email must match org domains (or be superadmin)
 					const user = await User.findByPk(req.user!.id, {
-						attributes: ['email', 'isSuperAdmin'],
+						attributes: ['email'],
 					});
-					if (user?.isSuperAdmin) {
+					if (await canActAsSuperAdmin({ userId: req.user!.id })) {
 						validatedOrg = org;
 					} else if (user?.email && org.domains && org.domains.length > 0) {
 						const emailDomain = user.email.split('@')[1]?.toLowerCase();
@@ -238,10 +244,7 @@ export const communityServer = s.router(contract.community, {
 					if (cloneAccess === 'everyone') {
 						cloneAllowed = true;
 					} else if (cloneAccess === 'managers') {
-						const user = await User.findByPk(req.user!.id, {
-							attributes: ['isSuperAdmin'],
-						});
-						if (user?.isSuperAdmin) {
+						if (await canActAsSuperAdmin({ userId: req.user!.id })) {
 							cloneAllowed = true;
 						} else {
 							cloneAllowed = await isUserOrgMember(req.user!.id, validatedOrg.id);

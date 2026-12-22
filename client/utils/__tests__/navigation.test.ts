@@ -1,4 +1,8 @@
-import { defaultFooterLinks, getNavItemsForCommunityNavigation } from '../navigation';
+import {
+	createSocialNavItems,
+	defaultFooterLinks,
+	getNavItemsForCommunityNavigation,
+} from '../navigation';
 
 const pages = [
 	{ title: 'Page One', slug: 'page1', id: 'page-id-1', isPublic: true },
@@ -52,6 +56,17 @@ describe('getNavItemsForCommunityNavigation', () => {
 			},
 			{ title: 'Oof', href: 'ftp://oof', isExternal: true, id: '000' },
 		]));
+
+	it('only links to addresses a browser can visit', () => {
+		expect(
+			getNavItemsForCommunityNavigation({
+				navigation: [{ title: 'Oof', href: 'javascript:run()', id: '000' }],
+				pages,
+				collections,
+			}),
+		).toEqual([{ title: 'Oof', href: '#', isExternal: true, id: '000' }]);
+		expect(createSocialNavItems({ website: 'javascript:run()' } as any)).toEqual([]);
+	});
 
 	it('handles entries with children', () =>
 		expect(

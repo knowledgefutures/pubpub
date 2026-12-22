@@ -11,13 +11,13 @@ import ReactDOMServer from 'react-dom/server';
 
 import { renderStatic } from 'client/components/Editor/utils/renderStatic';
 import { editorSchema } from 'client/components/Editor/utils/schema';
-import { normalizeResizeUrlsInHtml } from 'utils/images';
+import { renderPageHtml } from 'utils/pageHtml';
 
 /**
  * Turns a PubPub layout (a Page's `layout`, a Collection's `layout.blocks`) into the pre-rendered
  * blocks the Underlay mapping takes. Text blocks hold ProseMirror JSON and are rendered with the same
- * static renderer the release HTML uses. Html blocks are passed through with resize-CDN URLs
- * normalized, as PubPub's LayoutHtml does before showing them. Every other block type keeps only
+ * static renderer the release HTML uses. Html blocks are sanitized and get their resize-CDN
+ * URLs normalized, as PubPub's LayoutHtml does before showing them. Every other block type keeps only
  * its id, type and title, so a consumer can see that something was there.
  */
 
@@ -66,7 +66,7 @@ export const renderLayoutBlocks = (
 				return { ...base, html: renderDoc(block.content.text, block.id) };
 			}
 			if (block.type === 'html' && block.content?.html) {
-				return { ...base, html: normalizeResizeUrlsInHtml(block.content.html) };
+				return { ...base, html: renderPageHtml(block.content.html) };
 			}
 		} catch (error) {
 			// A block that won't render is left as a marker rather than failing the push.

@@ -5,7 +5,8 @@ import React from 'react';
 import ReactDOMServer from 'react-dom/server';
 
 import { Editor, SubmissionEmail } from 'components';
-import { Collection, Community, SubmissionWorkflow, User } from 'server/models';
+import { Collection, Community, SpamTag, SubmissionWorkflow, User } from 'server/models';
+import { isCommunityApproved } from 'server/spamTag/isCommunityApproved';
 import { sendEmail } from 'server/utils/email';
 import { expect } from 'utils/assert';
 import { pubUrl } from 'utils/canonicalUrls';
@@ -47,28 +48,30 @@ const getSubmittersInfo = async (members: types.Member[]) => {
 	};
 };
 
+const getTargetEmailAddresses = (submissionWorkflow: SubmissionWorkflow) =>
+	[submissionWorkflow.targetEmailAddresses].flat().filter((e) => typeof e === 'string' && !!e);
+
 const deriveEmailCustomText = (
 	emailKind: types.SubmissionEmailKind,
 	submissionWorkflow: types.SubmissionWorkflow | SubmissionWorkflow,
 	customText: types.Maybe<types.DocJson>,
 ) => {
-	if (customText) {
-		return customText;
-	}
 	if (emailKind === 'received') {
 		return submissionWorkflow.receivedEmailText;
 	}
-	return null;
+	return customText;
 };
 
 export const sendSubmissionEmail = async (options: SendEmailOptions) => {
-	console.log('sendSubmissionEmail', options);
 	const { previousStatus, submission, customText: providedCustomText } = options;
 	const emailKind = getEmailKindToSend(previousStatus, submission.status);
 	if (emailKind) {
 		const { submitterName, submitterEmails } = await getSubmittersInfo(submission.pub.members);
 		const modelPromises = await Promise.all([
-			Community.findOne({ where: { id: submission.pub.communityId } }),
+			Community.findOne({
+				where: { id: submission.pub.communityId },
+				include: [{ model: SpamTag, as: 'spamTag' }],
+			}),
 			SubmissionWorkflow.findOne({
 				where: { id: submission.submissionWorkflowId },
 				include: [{ model: Collection, as: 'collection' }],
@@ -81,7 +84,10 @@ export const sendSubmissionEmail = async (options: SendEmailOptions) => {
 			'collection'
 		>;
 
-		const customText = deriveEmailCustomText(emailKind, submissionWorkflow, providedCustomText);
+		// Custom text is left out until the community is approved.
+		const customText = isCommunityApproved(community)
+			? deriveEmailCustomText(emailKind, submissionWorkflow, providedCustomText)
+			: null;
 		const html = ReactDOMServer.renderToString(
 			<SubmissionEmail
 				kind={emailKind}
@@ -93,13 +99,18 @@ export const sendSubmissionEmail = async (options: SendEmailOptions) => {
 				community={community}
 			/>,
 		);
-		await sendEmail({
-			from: { address: 'submissions@pubpub.org', name: `PubPub Submissions` },
-			to: submitterEmails,
-			cc: submissionWorkflow.targetEmailAddresses,
-			subject: `Your submission to ${community.title}`,
-			html,
-			replyTo: submissionWorkflow.targetEmailAddresses[0],
-		});
+		const targetEmailAddresses = getTargetEmailAddresses(submissionWorkflow);
+		const recipients = new Set([...submitterEmails, ...targetEmailAddresses]);
+		await Promise.all(
+			[...recipients].map((recipient) =>
+				sendEmail({
+					from: { address: 'submissions@pubpub.org', name: `PubPub Submissions` },
+					to: [recipient],
+					subject: `Your submission to ${community.title}`,
+					html,
+					replyTo: targetEmailAddresses[0],
+				}),
+			),
+		);
 	}
 };

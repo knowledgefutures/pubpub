@@ -16,6 +16,7 @@ import { sendEmail } from 'server/utils/email/transport';
 import { discussionTitle } from 'utils/activity/titles/discussion';
 import { expect } from 'utils/assert';
 import * as urls from 'utils/canonicalUrls';
+import { escapeHtml, sanitizeTitleHtml } from 'utils/sanitizeHtml';
 
 const template = async (activityItem: types.ActivityItemOfKind<'pub-discussion-comment-added'>) => {
 	const actor = expect(await User.findByPk(expect(activityItem.actorId)));
@@ -23,7 +24,7 @@ const template = async (activityItem: types.ActivityItemOfKind<'pub-discussion-c
 	const communityUrl = urls.communityUrl(community);
 	const pub = expect(await Pub.findByPk(activityItem.pubId));
 	const pubUrl = urls.pubUrl(community, pub);
-	const pubTitle = pub.htmlTitle ?? pub.title;
+	const pubTitle = pub.htmlTitle ? sanitizeTitleHtml(pub.htmlTitle) : escapeHtml(pub.title);
 	const { href, title } = discussionTitle(activityItem, {
 		scope: {
 			communityId: activityItem.communityId,
@@ -41,10 +42,10 @@ const template = async (activityItem: types.ActivityItemOfKind<'pub-discussion-c
 	} as ActivityRenderContext);
 	return stripIndent(`
     <p>
-			${actor.fullName} added <a href="${href}">${title}</a> to <a href="${pubUrl}">${pubTitle}</a>.
+			${escapeHtml(actor.fullName)} added <a href="${escapeHtml(href)}">${title}</a> to <a href="${escapeHtml(pubUrl)}">${pubTitle}</a>.
 		</p>
     <p>
-			<a href="${communityUrl}/legal/settings#notification-preferences">Unsubscribe</a>
+			<a href="${escapeHtml(communityUrl)}/legal/settings#notification-preferences">Unsubscribe</a>
 		</p>
   `);
 };

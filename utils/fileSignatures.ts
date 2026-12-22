@@ -33,7 +33,7 @@ const isText = (bytes: Uint8Array) => {
 // An SVG with no DOCTYPE or entity declarations, so nothing is pulled in when it's parsed.
 const isPlainSvg = (bytes: Uint8Array) => {
 	const head = new TextDecoder().decode(bytes.subarray(0, 4096)).toLowerCase();
-	return /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/.test(head);
+	return /^\s*(<\?xml[^>]*>\s*)?(<!--(?:(?!-->)[\s\S])*-->\s*)*<svg[\s>]/.test(head);
 };
 
 /** What a file is, from its first bytes. */

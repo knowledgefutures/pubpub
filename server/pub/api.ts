@@ -9,9 +9,11 @@ import { z } from 'zod';
 import { prepareResource, submitResource } from 'deposit/datacite/deposit';
 import { transformPubToResource } from 'deposit/transform/pub';
 import { assertValidResource } from 'deposit/validate';
+import { canViewCollection } from 'server/collection/permissions';
 import { assertCommunityApprovedForDoi } from 'server/doi/permissions';
 import { generateDoi } from 'server/doi/queries';
 import { assertOwnUploads } from 'server/import/queries';
+import { canViewPubEdge } from 'server/pubEdge/permissions';
 import { verifyCaptchaPayload } from 'server/utils/captcha';
 import { BadRequestError, ForbiddenError, NotFoundError } from 'server/utils/errors';
 import { getPubDraftDoc } from 'server/utils/firebaseAdmin';
@@ -29,9 +31,9 @@ import { queryOne } from 'utils/query/queryOne';
 
 import { convertFiles, createUploadMiddleware, handleImport } from './import';
 import { Pub } from './model';
-import { canCreatePub, canDestroyPub, getUpdatablePubFields } from './permissions';
+import { canCreatePub, canDestroyPub, canViewPub, getUpdatablePubFields } from './permissions';
 import { createPub, destroyPub, findPub, importToPub, updatePub } from './queries';
-import { getPubsById, queryPubIds } from './queryMany';
+import { canViewAllMembers, canViewAllPubs, getPubsById, queryPubIds } from './queryMany';
 
 extendZodWithOpenApi(z);
 
@@ -49,6 +51,27 @@ const ensureUserIsAdminOfPubCommunity = async (
 		throw new NotFoundError();
 	}
 	return community;
+};
+
+const filterAsync = async <T>(items: T[] = [], predicate: (item: T) => Promise<boolean>) => {
+	const results = await Promise.all(items.map(predicate));
+	return items.filter((_, index) => results[index]);
+};
+
+/** Leaves out connected pubs and collections the user can't see */
+const withVisibleRelations = async <T extends types.Pub>(
+	pub: T,
+	userId?: string | null,
+): Promise<T> => {
+	const [outboundEdges, inboundEdges, collectionPubs] = await Promise.all([
+		filterAsync(pub.outboundEdges, (edge) => canViewPubEdge({ edge, userId })),
+		filterAsync(pub.inboundEdges, (edge) => canViewPubEdge({ edge, userId })),
+		filterAsync(
+			pub.collectionPubs,
+			async ({ collection }) => !!collection && canViewCollection({ userId, collection }),
+		),
+	]);
+	return { ...pub, outboundEdges, inboundEdges, collectionPubs };
 };
 
 /** Upload middleware that only accepts files after `authorize` passes */
@@ -208,6 +231,12 @@ export const pubServer = s.router(contract.pub, {
 		const pubIds = await queryPubIds({
 			...queryPartial,
 			communityId: initialData.communityData.id,
+			...(!canViewAllPubs(initialData, queryPartial.scopedCollectionId) && {
+				visibleToUserId: initialData.loginData.id,
+			}),
+			...(!canViewAllMembers(initialData, queryPartial.scopedCollectionId) && {
+				relatedMemberUserId: initialData.loginData.id,
+			}),
 		});
 		const loadedAllPubs = limit && limit > pubIds.length;
 		const idsToFetch = pubIds.filter((id) => !alreadyFetchedPubIds.includes(id));
@@ -291,13 +320,13 @@ export const pubServer = s.router(contract.pub, {
 			}
 		},
 	},
-	getResource: async ({ params }) => {
+	getResource: async ({ req, params }) => {
 		const { pubId } = params;
 		const pub = await findPub(pubId);
-		if (!pub) {
+		if (!pub || !(await canViewPub({ userId: req.user?.id, pubId }))) {
 			throw new NotFoundError();
 		}
-		const jsonedPub = pub.toJSON();
+		const jsonedPub = await withVisibleRelations(pub.toJSON(), req.user?.id);
 		const resource = await transformPubToResource(jsonedPub, expect(jsonedPub.community));
 		return { status: 200, body: resource };
 	},

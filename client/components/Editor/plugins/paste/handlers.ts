@@ -8,6 +8,8 @@ import type {
 	UploadStartMeta,
 } from './types';
 
+import { parseInertHtml } from 'utils/inertDom';
+
 import { pastePluginKey } from './key';
 import { dataUriToFile } from './util';
 
@@ -98,9 +100,7 @@ export const createPasteHandler =
 
 const getImageSrcFromPastedHtml = (textData: string | null) => {
 	if (textData) {
-		const container = document.createElement('div');
-		container.innerHTML = textData;
-		const firstChild = container.children[0];
+		const firstChild = parseInertHtml(textData).children[0];
 		if (firstChild && firstChild instanceof HTMLImageElement && !firstChild.dataset.pmSlice) {
 			return firstChild.src;
 		}

@@ -40,9 +40,11 @@ export const getPermissions = async ({
 	if (!userId && !commentAccessHash) {
 		return {};
 	}
-	const pub = expect(await Pub.findOne({ where: { id: pubId } }));
+	const pub = expect(
+		await Pub.findOne({ where: { id: pubId }, attributes: ['id', 'commentHash'] }),
+	);
 
-	const hasAccessHash = pub?.commentHash === commentAccessHash;
+	const hasAccessHash = !!commentAccessHash && pub?.commentHash === commentAccessHash;
 	const [scopeData, discussionData, reviewData, threadData, threadCommentData] =
 		await Promise.all([
 			getScope({

@@ -1,13 +1,14 @@
 import { vi } from 'vitest';
 
 import { env } from 'server/env';
-import { Pub, PubEdge } from 'server/models';
+import { ExternalPublication, Pub, PubEdge } from 'server/models';
 import { modelize, setup } from 'stubstub';
 
 import { validatePubRelationshipsForDeposit } from '../validate';
 
 const models = modelize`
 	Community community {
+		Pub linkingPub {}
 		Pub reviewPub {}
 		Pub reviewedPub {}
 	}
@@ -96,4 +97,23 @@ describe("checking a connected pub's DOI in Crossref", () => {
 			}),
 		]);
 	});
+});
+
+it('reads a connected page only from a public address', async () => {
+	const externalPublication = await ExternalPublication.create({
+		title: 'A page',
+		url: 'http://127.0.0.1:1/page',
+	});
+	await PubEdge.create({
+		pubId: models.linkingPub.id,
+		externalPublicationId: externalPublication.id,
+		relationType: 'review',
+		pubIsParent: false,
+		approvedByTarget: true,
+		rank: 'a',
+	});
+	const fetchMock = respond(200);
+	const issues = await validatePubRelationshipsForDeposit(models.linkingPub.id);
+	expect(issues).toEqual([expect.objectContaining({ type: 'external_url_no_doi_found' })]);
+	expect(fetchMock).not.toHaveBeenCalled();
 });

@@ -167,6 +167,18 @@ router.get('/api/orgs/brand-helper', async (req, res, next) => {
 	}
 });
 
+const proxiedImageTypes = new Set([
+	'image/avif',
+	'image/gif',
+	'image/jpeg',
+	'image/jpg',
+	'image/png',
+	'image/svg+xml',
+	'image/vnd.microsoft.icon',
+	'image/webp',
+	'image/x-icon',
+]);
+
 // GET /api/orgs/brand-helper/proxy-image?url=... — proxy remote images to avoid CORS
 router.get('/api/orgs/brand-helper/proxy-image', async (req, res, next) => {
 	try {
@@ -182,37 +194,35 @@ router.get('/api/orgs/brand-helper/proxy-image', async (req, res, next) => {
 			return res.status(400).json({ error: 'url query parameter is required' });
 		}
 		let upstream: Response;
-		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), 10000);
 		try {
 			upstream = await fetchPublicUrl(url, {
 				headers: {
 					'User-Agent': 'Mozilla/5.0 (compatible; PubPub/7.0; +https://pubpub.org)',
 				},
-				signal: controller.signal,
+				timeoutMs: 10_000,
+				maxBytes: 10 * 1024 * 1024,
 			});
 		} catch (err) {
-			clearTimeout(timer);
 			if (err instanceof BadRequestError) {
-				return res.status(400).json({ error: 'URL not allowed' });
+				return res.status(400).json({ error: 'URL not allowed, or image too large' });
 			}
 			throw err;
 		}
-		clearTimeout(timer);
 		if (!upstream.ok) {
 			return res.status(502).json({ error: `Upstream returned ${upstream.status}` });
 		}
-		const ct = upstream.headers.get('content-type') || 'application/octet-stream';
-		// Only allow image content types
-		if (!ct.startsWith('image/') && !ct.includes('svg')) {
+		const contentType = (upstream.headers.get('content-type') ?? '')
+			.split(';')[0]
+			.trim()
+			.toLowerCase();
+		if (!proxiedImageTypes.has(contentType)) {
 			return res.status(400).json({ error: 'URL did not return an image' });
 		}
 		const buf = Buffer.from(await upstream.arrayBuffer());
-		// Cap at 10MB
-		if (buf.length > 10 * 1024 * 1024) {
-			return res.status(413).json({ error: 'Image too large' });
-		}
-		res.set('Content-Type', ct);
+		res.set('Content-Type', contentType);
+		res.set('X-Content-Type-Options', 'nosniff');
+		res.set('Content-Security-Policy', "default-src 'none'; sandbox");
+		res.set('Content-Disposition', 'attachment');
 		res.set('Content-Length', String(buf.length));
 		res.set('Cache-Control', 'private, max-age=300');
 		return res.send(buf);

@@ -39,7 +39,7 @@ export const authRouter = {
 			}),
 		responses: {
 			201: z.literal('success').openapi({
-				description: `Successfully authenticated.\n The sesion ID is returned in a cookie named \`connect.sid\` and should be included in all subsequent requests.`,
+				description: `Successfully authenticated.\n The session ID is returned in a cookie named \`__Host-pubpub\` and should be included in all subsequent requests to the same host. The session works for that host's community only.`,
 			}),
 			401: z.literal('Login attempt failed').openapi({}),
 			403: z.string().openapi({
@@ -96,7 +96,7 @@ export const authRouter = {
 		description: 'Logout and clear authentication cookie',
 		responses: {
 			200: z.literal('success').openapi({
-				description: `Successfully logged out.\n The sesion ID is cleared from the cookie named \`connect.sid\`, and future requests will not be authenticated.`,
+				description: `Successfully logged out.\n The session, and the person's sessions on other PubPub hosts, have ended, and future requests will not be authenticated.`,
 			}),
 		},
 	},

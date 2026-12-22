@@ -4,7 +4,7 @@ import { QueryTypes } from 'sequelize';
 
 import { env } from 'server/env';
 import { sequelize } from 'server/models';
-import { getPubsById, queryPubIds } from 'server/pub/queryMany';
+import { canViewAllPubs, getPubsById, queryPubIds } from 'server/pub/queryMany';
 import {
 	type LayoutBlock,
 	type LayoutBlockPubs,
@@ -377,7 +377,10 @@ export const getLayoutPubsByBlock = async (
 	layoutOptions: GetPubsForLayoutOptions,
 ): Promise<LayoutPubsByBlock<SanitizedPubData>> => {
 	const { log, end } = createLogger('getLayoutPubsByBlock');
-	const { alreadyFetchedPubIds = [], initialData } = layoutOptions;
+	const { initialData, collectionId } = layoutOptions;
+	const alreadyFetchedPubIds = canViewAllPubs(initialData, collectionId)
+		? (layoutOptions.alreadyFetchedPubIds ?? [])
+		: [];
 	const pubIdsByBlockId = await log('getPubIdsForLayout', getPubIdsForLayout(layoutOptions));
 	const pubsById: Record<string, SanitizedPubData> = {};
 
@@ -395,8 +398,16 @@ export const getLayoutPubsByBlock = async (
 
 	end();
 
+	const visiblePubIds = new Set([...alreadyFetchedPubIds, ...Object.keys(pubsById)]);
+	const visiblePubIdsByBlockId = Object.fromEntries(
+		Object.entries(pubIdsByBlockId).map(([blockId, pubIds]) => [
+			blockId,
+			pubIds.filter((id) => visiblePubIds.has(id)),
+		]),
+	);
+
 	return {
-		pubIdsByBlockId,
+		pubIdsByBlockId: visiblePubIdsByBlockId,
 		pubsById,
 	};
 };

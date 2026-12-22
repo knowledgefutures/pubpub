@@ -7,6 +7,7 @@ import uuid from 'uuid';
 
 import { s3Upload } from 'client/utils/upload';
 import { Icon } from 'components';
+import { safeHref } from 'utils/safeUrls';
 
 type Props = {
 	updateNode: (attrs: Node['attrs']) => unknown;
@@ -79,7 +80,7 @@ const SourceControls = (props: Props) => {
 						aria-label="Download source file"
 						icon={<Icon icon="download" iconSize={16} />}
 						minimal={true}
-						href={attrs.url}
+						href={safeHref(attrs.url)}
 						target="_blank"
 						rel="noopener noreferrer"
 					/>

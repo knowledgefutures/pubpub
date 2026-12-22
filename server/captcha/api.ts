@@ -1,19 +1,12 @@
-import { createChallenge } from 'altcha-lib';
 import { Router } from 'express';
 
-import { getAltchaHmacKey } from 'server/utils/captcha';
+import { createCaptchaChallenge } from 'server/utils/captcha';
 
 export const router = Router();
 
-const MAX_NUMBER = 100000;
-
 router.get('/api/captcha/challenge', async (_req, res) => {
 	try {
-		const hmacKey = getAltchaHmacKey();
-		const challenge = await createChallenge({
-			hmacKey,
-			maxNumber: MAX_NUMBER,
-		});
+		const challenge = await createCaptchaChallenge();
 		// never store this
 		res.setHeader('Cache-Control', 'no-store');
 		return res.status(200).json(challenge);

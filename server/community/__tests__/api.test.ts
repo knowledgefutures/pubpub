@@ -168,6 +168,20 @@ describe('/api/communities', () => {
 		expect(communityNow?.isFeatured).not.toBeTruthy();
 	});
 
+	it('keeps reserved subdomains free when a community is renamed', async () => {
+		const { admin, existingCommunity } = models;
+		const agent = await login(admin);
+		const rename = (subdomain: string) =>
+			agent.put('/api/communities').send({ communityId: existingCommunity.id, subdomain });
+		for (const subdomain of ['www', 'WWW', 'assets']) {
+			// biome-ignore lint/performance/noAwaitInLoops: one request at a time
+			await rename(subdomain).expect(400);
+		}
+		await rename(existingCommunity.subdomain).expect(200);
+		const communityNow = await Community.findByPk(existingCommunity.id);
+		expect(communityNow?.subdomain).toBe(existingCommunity.subdomain);
+	});
+
 	it("lets community admins set the journal's ISSNs", async () => {
 		const { admin, existingCommunity } = models;
 		const agent = await login(admin);

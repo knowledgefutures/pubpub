@@ -112,7 +112,7 @@ const LEGITIMATE_LINK_PATTERNS = [
 	/frontiersin\.org/i,
 	/ssrn\.com/i,
 	/academia\.edu/i,
-	/.*\.?pubpub\.org/i,
+	/pubpub\.org/i,
 	/https?:\/\/[^/]*\.gov\//i,
 	/github\.com/i,
 	/youtube\.com/i,

@@ -78,6 +78,7 @@ const commandFiles = {
 	migrateRedshift: "./migrateRedshift",
 	refreshAnalyticsSummary: "./refreshAnalyticsSummary",
 	redepositDois: "./redepositDois",
+	rotateAccessHashes: "./rotateAccessHashes",
 	rotateAesKey: "./rotateAesKey",
 	migrateDash: "./dashboardMigrations/runMigrations",
 	migrateFirebasePaths: "./migrateFirebasePaths",

@@ -124,7 +124,16 @@ export const uploadRouteImplementation: AppRouteOptions<typeof contract.upload.f
 
 		const result: Promise<{ url: string; key: string; size: number }> = new Promise(
 			(resolve, reject) => {
+				let hasFile = false;
+				busboy.on('error', reject);
+				busboy.on('close', () => {
+					if (!hasFile) {
+						reject(new Error('No file'));
+					}
+				});
 				busboy.on('file', async (fieldname, file, { filename, mimeType }) => {
+					hasFile = true;
+					file.on('error', reject);
 					try {
 						const {
 							filename: possiblyDerivedFilename,

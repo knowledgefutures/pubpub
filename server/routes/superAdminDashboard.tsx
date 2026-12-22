@@ -30,6 +30,8 @@ import {
 	getFtpTargetSecrets,
 } from 'server/ftpTarget/secrets';
 import Html from 'server/Html';
+import { APP_URL } from 'server/kf/oidc.server';
+import { isAppHost } from 'server/kf/sessionTransfer';
 import { getLandingPageFeatures } from 'server/landingPageFeature/queries';
 import { Community, DepositTarget, FtpTarget, SpamTag, User, WorkerTask } from 'server/models';
 // NOTE: Suggested Orgs SSR returns an empty shell; summaries are fetched client-side on mount.
@@ -49,6 +51,7 @@ import {
 	NotFoundError,
 } from 'server/utils/errors';
 import { getInitialData } from 'server/utils/initData';
+import { redirectUncached } from 'server/utils/redirectUncached';
 import { assetsClient, scamClient } from 'server/utils/s3';
 import { normalizePrivateKey, testSftpConnection } from 'server/utils/sftp';
 import { generateMetaComponents, renderToNodeStream } from 'server/utils/ssr';
@@ -230,6 +233,15 @@ const getTabProps = async (tabKind: SuperAdminTabKind, locationData: types.Locat
 	}
 	return {};
 };
+
+router.use('/superadmin', (req, res, next) => {
+	if (isAppHost(req)) {
+		return next();
+	}
+	return redirectUncached(res, `${APP_URL}${req.originalUrl}`);
+});
+
+router.use('/api/superadmin', (req, _res, next) => next(isAppHost(req) ? undefined : 'router'));
 
 router.get('/superadmin', async (_, res) => {
 	const [firstTab] = superAdminTabKinds;

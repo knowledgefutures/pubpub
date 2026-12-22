@@ -5,6 +5,7 @@ import React, { useRef, useState } from 'react';
 import { Button, ButtonGroup } from '@blueprintjs/core';
 
 import { ClickToCopyButton } from 'components';
+import { sanitizeRichHtml } from 'utils/sanitizeHtml';
 
 import CitationsModal from './CitationsModal';
 
@@ -34,7 +35,7 @@ const CitationsPreview = (props: Props) => {
 				ref={copyableCitationRef}
 				dangerouslySetInnerHTML={{
 					// @ts-expect-error ts-migrate(2339) FIXME: Property 'citationData' does not exist on type 'pu... Remove this comment to see the full error message
-					__html: pubData.citationData.pub.default,
+					__html: sanitizeRichHtml(pubData.citationData.pub.default),
 				}}
 			/>
 			<ButtonGroup>

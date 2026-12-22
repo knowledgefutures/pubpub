@@ -1,15 +1,14 @@
+import type { Collection } from 'server/models';
 import type * as types from 'types';
 import type { LayoutBlockSubmissionBanner } from 'utils/layout';
 
 import React from 'react';
 
 import { Router } from 'express';
-import { Op } from 'sequelize';
 
 import { getCustomScriptsForCommunity } from 'server/customScript/queries';
 import Html from 'server/Html';
-import { Collection, CollectionAttribution, includeUserModel, Page } from 'server/models';
-import { sequelize } from 'server/sequelize';
+import { CollectionAttribution, includeUserModel, Page } from 'server/models';
 import { getEnabledSubmissionWorkflowForCollection } from 'server/submissionWorkflow/queries';
 import { createUserScopeVisit } from 'server/userScopeVisit/queries';
 import { handleErrors } from 'server/utils/errors';
@@ -20,16 +19,6 @@ import { generateMetaComponents, renderToNodeStream } from 'server/utils/ssr';
 import { withValue } from 'utils/fp';
 
 export const router = Router();
-
-const findCollectionByPartialId = (maybePartialId: string) => {
-	return Collection.findOne({
-		where: [
-			sequelize.where(sequelize.cast(sequelize.col('Collection.id'), 'varchar'), {
-				[Op.iLike]: `${maybePartialId}%`,
-			}),
-		],
-	});
-};
 
 const enrichCollectionWithAttributions = async (collection: Collection) => {
 	collection.attributions = await CollectionAttribution.findAll({
@@ -147,7 +136,9 @@ router.get(['/collection/:collectionSlug', '/:collectionSlug'], async (req, res,
 		// to support it. This only applies to URLs that match the /collection/:slug
 		// pattern.
 		if (/^\/collection/.test(req.path)) {
-			const collectionByPartialId = await findCollectionByPartialId(collectionSlug);
+			const collectionByPartialId = communityData.collections.find((c) =>
+				c.id.startsWith(collectionSlug.toLowerCase()),
+			);
 
 			if (collectionByPartialId) {
 				return res.redirect(`/${collectionByPartialId.slug}`);

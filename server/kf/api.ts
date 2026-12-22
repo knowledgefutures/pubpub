@@ -4,7 +4,9 @@
  * OIDC login/callback:
  *   GET  /auth/login       — redirect to KF Auth
  *   GET  /auth/callback    — handle OIDC callback, create session
- *   GET  /auth/session-set — establish session on custom domains (via encrypted token)
+ *   GET  /auth/session-set — establish session on a community's host (via encrypted token)
+ *   POST /auth/staff-visit — start a staff visit to a community (superadmins, on the app's own host)
+ *   POST /auth/staff-visit/end — end the visit on this host
  *   POST /auth/logout      — clear session + redirect to KF Auth logout
  *
  * Calls from the KF console, each checked by its KF-Console-Token (./consoleToken):
@@ -20,30 +22,37 @@ import { promisify } from 'util';
 
 import { Community, User } from 'server/models';
 import { getKfAccountSummary, getKfAccountUsage } from 'server/org/kfQueries';
+import { isConfirmedSpamUser } from 'server/spamTag/userQueries';
 import { DisposableEmailError } from 'server/utils/disposableEmail';
 import { logout } from 'server/utils/logout';
-import { getHashedUserId } from 'utils/caching/getHashedUserId';
-import { isDevelopment, isDuqDuq, isProd } from 'utils/environment';
+import { getPublicHost } from 'server/utils/publicHost';
+import { safeReturnTo } from 'server/utils/returnTo';
+import { setCacheCookie } from 'utils/caching/cacheCookie';
+import { isDevelopment, isDuqDuq } from 'utils/environment';
 
 import { requireKfConsoleToken } from './consoleToken';
+import { isMarkedBrowser, markBrowser, openLoginState, sealLoginState } from './loginState';
 import {
+	APP_URL,
 	buildAuthorizeUrl,
 	decodeIdTokenClaims,
-	decryptPayload,
-	encryptPayload,
 	exchangeCode,
 	fetchUserInfo,
 	generateCodeVerifier,
 	OIDC_ISSUER_URL,
 } from './oidc.server';
 import { provisionLocalUser } from './provisionLocalUser';
-import { setKfSessionTokens } from './sessionCheck';
+import { getKfSessionTokens, setKfSessionTokens } from './sessionCheck';
 import {
 	createSessionSetToken,
+	isAppHost,
+	isCommunityHost,
 	isKnownHost,
 	isPlatformSubdomain,
 	redeemSessionSetToken,
+	type SessionSetData,
 } from './sessionTransfer';
+import { findCommunityToVisit, requestStaffVisit, takeRequestedStaffVisit } from './staffVisit';
 import {
 	handleSessionRevoked,
 	handleUserBanned,
@@ -54,43 +63,106 @@ import {
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
-/**
- * Derive the community hostname the user came from.
- * Needed because the OIDC callback always hits the main domain.
- * Note: PubPub's hostname middleware rewrites duqduq.org → pubpub.org
- * for community resolution, so we reverse that here.
- */
-function getCommunityHost(req: any): string {
-	const host = String(req.headers.communityhostname || req.hostname).toLowerCase();
-	if (isDuqDuq() && host.includes('pubpub.org')) {
-		return host.replace('pubpub.org', 'duqduq.org');
-	}
-	return host;
-}
+const ACCOUNT_RESTRICTED_MESSAGE =
+	'Your account has been restricted. If you believe this is an error, please contact hello@pubpub.org.';
+const NO_COOKIES_MESSAGE = 'Could not finish signing in. Please allow cookies and try again.';
+
+const getProtocol = () => (isDevelopment() ? 'http' : 'https');
+
+/** Whether the browser opens this as a page, rather than a script or a frame on one. */
+const isPageVisit = (req: any) =>
+	[undefined, 'document'].includes(req.headers['sec-fetch-dest'] as string | undefined);
+
+/** Browsers follow a redirect before the response ends, which is when the session is saved. */
+const saveSession = (req: any) => promisify(req.session.save.bind(req.session))();
+
+const createSessionSetUrl = (host: string, data: SessionSetData) => {
+	const token = createSessionSetToken(host, data);
+	return `${getProtocol()}://${host}/auth/session-set?token=${encodeURIComponent(token)}`;
+};
 
 // ── Router ───────────────────────────────────────────────────────────
 
 export const router = Router();
 
+router.use('/auth', (_req, res, next) => {
+	res.setHeader('Cache-Control', 'private, no-store');
+	next();
+});
+
 // ─── OIDC login ──────────────────────────────────────────────────────
 
 router.get('/auth/login', async (req: any, res: any) => {
-	const requestHost = getCommunityHost(req);
-	const communityHost = (await isKnownHost(requestHost)) ? requestHost : undefined;
-	const rawReturn = req.query.return_to || '/';
-	const returnTo =
-		typeof rawReturn === 'string' && rawReturn.startsWith('/') && !rawReturn.startsWith('//')
-			? rawReturn
-			: '/';
+	const returnTo = safeReturnTo(req.query.return_to);
+
+	// The callback is on the app's own host, so the login's cookie has to be set there.
+	if (!isAppHost(req)) {
+		if (req.query.host !== undefined) {
+			return res.status(400).send('Please log in from the page you want to open.');
+		}
+		const params = new URLSearchParams({
+			return_to: returnTo,
+			host: getPublicHost(req),
+			mark: markBrowser(req, res),
+			...(req.query.again && { again: '1' }),
+		});
+		return res.redirect(`${APP_URL}/auth/login?${params}`);
+	}
+
+	const requestHost = String(req.query.host ?? getPublicHost(req)).toLowerCase();
+	const knownHost = (await isKnownHost(requestHost)) ? requestHost : undefined;
+	const communityHost =
+		req.query.host !== undefined && knownHost && isCommunityHost(knownHost)
+			? knownHost
+			: undefined;
+	const mark = typeof req.query.mark === 'string' ? req.query.mark.slice(0, 43) : undefined;
+
+	const staffVisit =
+		mark && isPageVisit(req) ? takeRequestedStaffVisit(req, communityHost) : undefined;
+	if (staffVisit) {
+		const { refreshToken, kfSessionId } = getKfSessionTokens(req);
+		return res.redirect(
+			createSessionSetUrl(staffVisit.host, {
+				u: req.user.id,
+				r: returnTo,
+				s: kfSessionId,
+				rt: refreshToken,
+				m: mark,
+				v: staffVisit,
+			}),
+		);
+	}
+
+	if (req.user && isPageVisit(req) && !(await isConfirmedSpamUser(req.user.id))) {
+		if (!communityHost) {
+			return res.redirect(returnTo);
+		}
+		// Other domains always go through KF Auth.
+		const { refreshToken, kfSessionId } = getKfSessionTokens(req);
+		if (mark && refreshToken && kfSessionId && isPlatformSubdomain(communityHost)) {
+			return res.redirect(
+				createSessionSetUrl(communityHost, {
+					u: req.user.id,
+					r: returnTo,
+					s: kfSessionId,
+					rt: refreshToken,
+					m: mark,
+					...(req.query.again && { again: true }),
+				}),
+			);
+		}
+	}
 
 	const codeVerifier = generateCodeVerifier();
-	const stateToken = encryptPayload({
+	const stateToken = sealLoginState(req, res, {
 		v: codeVerifier,
 		h: communityHost,
 		r: returnTo,
+		...(req.query.again && { again: true }),
+		...(mark && { m: mark }),
 	});
 
-	const { url } = await buildAuthorizeUrl(stateToken, codeVerifier, communityHost);
+	const { url } = await buildAuthorizeUrl(stateToken, codeVerifier, knownHost);
 
 	return res.redirect(url);
 });
@@ -110,23 +182,31 @@ router.get('/auth/callback', async (req: any, res: any) => {
 			return res.status(400).send('Missing authentication parameters.');
 		}
 
-		const stateData = decryptPayload<{
-			v: string;
-			h: string;
-			r: string;
-		}>(state);
-		if (!stateData || !stateData.v) {
+		const opened = openLoginState(req, state);
+		if (!opened) {
 			return res.status(400).send('Invalid or expired authentication state.');
 		}
 
-		const { v: codeVerifier, h: stateHost, r: rawReturn } = stateData;
-		const host = (await isKnownHost(stateHost)) ? stateHost : undefined;
-		const returnTo =
-			typeof rawReturn === 'string' &&
-			rawReturn.startsWith('/') &&
-			!rawReturn.startsWith('//')
-				? rawReturn
-				: '/';
+		const { v: codeVerifier, h: stateHost, r: rawReturn, again, m } = opened.state;
+		const communityHost =
+			stateHost && isCommunityHost(stateHost) && (await isKnownHost(stateHost))
+				? stateHost
+				: undefined;
+		const returnTo = safeReturnTo(rawReturn);
+		const protocol = getProtocol();
+
+		if (!opened.isCurrent) {
+			if (!opened.canRetry) {
+				return res.status(400).send(NO_COOKIES_MESSAGE);
+			}
+			markBrowser(req, res);
+			const params = new URLSearchParams({ return_to: returnTo, again: '1' });
+			// Logins for a community's host start there.
+			if (communityHost) {
+				return res.redirect(`${protocol}://${communityHost}/auth/login?${params}`);
+			}
+			return res.redirect(`/auth/login?${params}`);
+		}
 
 		// Exchange authorization code for tokens
 		const tokens = await exchangeCode(code, codeVerifier);
@@ -137,31 +217,33 @@ router.get('/auth/callback', async (req: any, res: any) => {
 
 		const user = await provisionLocalUser(kfUserId, userInfo);
 
+		if (await isConfirmedSpamUser(user.id)) {
+			return res.status(403).send(ACCOUNT_RESTRICTED_MESSAGE);
+		}
+
 		// kf-auth session id from the ID token's sid claim — stored on the
 		// local session so the session.revoked webhook can target it.
 		const kfSessionId = tokens.id_token
 			? (decodeIdTokenClaims(tokens.id_token).sid ?? null)
 			: null;
 
-		const protocol = isDevelopment() ? 'http' : 'https';
-
-		// For custom domains, we can't set a session here (different domain).
-		// Create a one-time encrypted token and redirect to session-set on the origin.
-		if (host && !isPlatformSubdomain(host)) {
-			const sessionToken = createSessionSetToken(host, {
+		// A session counts only on its own host, so for a community's host we can't make it here.
+		// Create a one-time encrypted token and redirect to session-set there.
+		if (communityHost) {
+			const sessionSetUrl = createSessionSetUrl(communityHost, {
 				u: user.id,
 				r: returnTo,
 				s: kfSessionId,
-				// Hand the refresh token to the custom-domain origin so it can
-				// store it on the session it creates (server-side revalidation
-				// needs it there, not here on the platform domain).
+				// Hand the refresh token to that origin so it can store it on the
+				// session it creates (server-side revalidation needs it there).
 				rt: tokens.refresh_token,
+				m,
+				again,
 			});
-			const sessionSetUrl = `${protocol}://${host}/auth/session-set?token=${encodeURIComponent(sessionToken)}`;
 			return res.redirect(sessionSetUrl);
 		}
 
-		// For platform subdomains: create session directly (shared cookie on .pubpub.org / .duqduq.org)
+		// For the app's own host: create session directly
 		const logIn = promisify(req.logIn.bind(req));
 		await logIn(user);
 
@@ -171,16 +253,8 @@ router.get('/auth/callback', async (req: any, res: any) => {
 			kfSessionId,
 		});
 
-		const hashedUserId = getHashedUserId(user);
-		res.cookie('pp-lic', `pp-li-${hashedUserId}`, {
-			...(isProd() && { domain: '.pubpub.org' }),
-			...(isDuqDuq() && { domain: '.duqduq.org' }),
-			maxAge: 30 * 24 * 60 * 60 * 1000,
-		});
-
-		if (host && host !== req.hostname) {
-			return res.redirect(`${protocol}://${host}${returnTo}`);
-		}
+		setCacheCookie(req, res, user);
+		await saveSession(req);
 		return res.redirect(returnTo);
 	} catch (err: any) {
 		if (err instanceof DisposableEmailError) {
@@ -192,7 +266,7 @@ router.get('/auth/callback', async (req: any, res: any) => {
 	}
 });
 
-// ─── Session transfer for custom domains ─────────────────────────────
+// ─── Session transfer to another host ────────────────────────────────
 
 router.get('/auth/session-set', async (req: any, res: any) => {
 	try {
@@ -201,7 +275,8 @@ router.get('/auth/session-set', async (req: any, res: any) => {
 			return res.status(400).send('Missing session token.');
 		}
 
-		const redeemed = await redeemSessionSetToken(token, getCommunityHost(req));
+		const host = getPublicHost(req);
+		const redeemed = await redeemSessionSetToken(token, host);
 		if (!redeemed.ok) {
 			return res
 				.status(400)
@@ -213,38 +288,79 @@ router.get('/auth/session-set', async (req: any, res: any) => {
 		}
 		const { data } = redeemed;
 
+		if (!isMarkedBrowser(req, data.m)) {
+			if (data.again) return res.status(400).send(NO_COOKIES_MESSAGE);
+			const params = new URLSearchParams({ return_to: safeReturnTo(data.r), again: '1' });
+			return res.redirect(`/auth/login?${params}`);
+		}
+
 		const user = await User.findOne({ where: { id: data.u } });
 		if (!user) {
 			return res.status(400).send('User not found.');
 		}
 
 		// Create Passport session on this domain
+		// A visit never joins a session that is already there.
+		if (data.v) req.user = undefined;
 		const logIn = promisify(req.logIn.bind(req));
 		await logIn(user);
 
 		// Store the refresh token + kf session id and schedule revalidation
 		// (this origin is where server-side revalidation will run).
+		if (data.v) req.session.staffVisit = data.v;
 		setKfSessionTokens(req, { refreshToken: data.rt, kfSessionId: data.s });
 
 		// Set the CDN cache cookie on this domain
-		const hashedUserId = getHashedUserId(user);
-		res.cookie('pp-lic', `pp-li-${hashedUserId}`, {
-			maxAge: 30 * 24 * 60 * 60 * 1000,
-		});
+		setCacheCookie(req, res, user);
 
-		const returnTo = data.r || '/';
-		return res.redirect(returnTo);
+		await saveSession(req);
+		return res.redirect(safeReturnTo(data.r));
 	} catch (err) {
 		console.error('Session-set error:', err);
 		return res.status(500).send('Failed to establish session. Please try again.');
 	}
 });
 
+// ─── Staff visits ────────────────────────────────────────────────────
+
+router.post('/auth/staff-visit', async (req, res) => {
+	try {
+		// Off the app's own host, nobody is a superadmin.
+		if (!req.user?.isSuperAdmin) {
+			return res.status(404).json({ error: 'Not found' });
+		}
+		const community = await findCommunityToVisit(String(req.body.community ?? ''));
+		if (!community) {
+			return res.status(404).json({ error: 'Community not found' });
+		}
+		const url = await requestStaffVisit(req, community);
+		console.log(
+			JSON.stringify({
+				event: 'staff-visit',
+				userId: req.user.id,
+				communityId: community.id,
+			}),
+		);
+		return res.json({ url });
+	} catch (err) {
+		console.error('Staff visit error:', err);
+		return res.status(500).json({ error: 'Failed to start the visit. Please try again.' });
+	}
+});
+
+router.post('/auth/staff-visit/end', (req, res) => {
+	delete req.session.staffVisit;
+	return res.json({});
+});
+
 // ─── Logout ──────────────────────────────────────────────────────────
 
-router.post('/auth/logout', (req, res: any) => {
-	// Clear local session
-	logout(req, res);
+router.post('/auth/logout', async (req, res: any) => {
+	try {
+		await logout(req, res);
+	} catch (err) {
+		console.error('Logout error:', err);
+	}
 	const returnUrl = `${process.env.APP_URL || 'http://localhost:9876'}/`;
 	return res.redirect(
 		`${OIDC_ISSUER_URL}/auth/signout?redirect_uri=${encodeURIComponent(returnUrl)}`,

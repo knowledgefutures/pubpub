@@ -4,6 +4,7 @@ import { initServer } from '@ts-rest/express';
 import express from 'express';
 
 import { contract } from 'utils/api/contract';
+import { safeSitePath } from 'utils/safeUrls';
 
 import { enqueue } from './writeBuffer';
 
@@ -65,6 +66,7 @@ const toEventRecord = (payload: AnalyticsEventPayload) => {
 	fields.pubId = sanitizeUuid(fields.pubId);
 	fields.collectionId = sanitizeUuid(fields.collectionId);
 	fields.pageId = sanitizeUuid(fields.pageId);
+	fields.path = safeSitePath(fields.path);
 
 	return {
 		...fields,

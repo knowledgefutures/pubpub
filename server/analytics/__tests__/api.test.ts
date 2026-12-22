@@ -129,6 +129,18 @@ describe('analytics', () => {
 		expect(events[0].release).toBe('draft');
 	});
 
+	test.each([
+		['/pub/a', '/pub/a'],
+		['javascript:run()', null],
+		['//example.com', null],
+	])('stores the path %s as %s', async (path, stored) => {
+		const agent = await login();
+		await agent.post('/api/ev').send(makeTestPubPageViewPayload({ path })).expect(204);
+		await flush();
+		const [event] = await AnalyticsEvent.findAll();
+		expect(event.path).toEqual(stored);
+	});
+
 	test('page page view', async () => {
 		const payload = makeTestPagePageViewPayload();
 		const agent = await login();

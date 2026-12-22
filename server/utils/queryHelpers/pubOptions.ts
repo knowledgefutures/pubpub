@@ -17,6 +17,7 @@ import {
 	includeUserModel,
 	Member,
 	Page,
+	Pub,
 	PubAttribution,
 	PubEdge,
 	Release,
@@ -26,6 +27,7 @@ import {
 	Submission,
 	SubmissionWorkflow,
 } from 'server/models';
+import { withAccessHashes } from 'server/utils/accessHashes';
 
 import { getPubEdgeIncludes } from './pubEdgeOptions';
 import { authorIncludes, baseVisibility, threadIncludes } from './util';
@@ -34,6 +36,7 @@ export default (options: PubGetOptions) => {
 	const {
 		isAuth,
 		isPreview,
+		getAccessHashes,
 		communityId,
 		getCollections,
 		getMembers,
@@ -51,7 +54,7 @@ export default (options: PubGetOptions) => {
 	/* Initialize values assuming all inputs are false. */
 	/* Then, iterate over each input and adjust */
 	/* variables as needed */
-	let pubAttributes;
+	let pubAttributes: any = getAccessHashes ? withAccessHashes(Pub) : undefined;
 	let pubAttributions = [
 		{
 			model: PubAttribution,

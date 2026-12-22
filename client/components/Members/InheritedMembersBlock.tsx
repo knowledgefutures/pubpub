@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Button } from '@blueprintjs/core';
 
 import { Avatar } from 'components';
+import { accountPageUrl } from 'utils/canonicalUrls';
 import { getDashUrl } from 'utils/dashboard';
 import { usePageContext } from 'utils/hooks';
 
@@ -24,7 +25,7 @@ const renderExplanationForScope = (scope, currentScopeData, org?: Props['org']) 
 		return (
 			<>
 				These users have access to this {currentTarget} because they are members of{' '}
-				<a href={`/org/${org.slug}`}>{org.title}</a>, which owns the{' '}
+				<a href={accountPageUrl(`/org/${org.slug}`)}>{org.title}</a>, which owns the{' '}
 				{elements.activeCommunity.title} community. Their level comes from the org and is
 				managed there.
 			</>

@@ -18,6 +18,7 @@ export default (value) => {
 	// Editors paste ISSNs with labels ("ISSN 2753-2380", "2994-9262 online"), invisible characters,
 	// and en or em dashes as often as hyphens.
 	const issn = value
+		.slice(0, 64)
 		.normalize('NFKC')
 		.replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '')
 		.replace(/^\s*(?:(?:e|p|online|print|electronic)[\s-]*)?issn\s*[:#]?\s*/i, '')

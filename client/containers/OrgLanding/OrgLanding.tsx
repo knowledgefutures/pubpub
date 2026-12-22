@@ -7,6 +7,7 @@ import { Button, InputGroup, NonIdealState, Tag } from '@blueprintjs/core';
 import UserMenu from 'components/GlobalControls/UserMenu';
 import { usePageContext } from 'utils/hooks';
 import { getResizedUrl } from 'utils/images';
+import { safeHref } from 'utils/safeUrls';
 
 import './orgLanding.scss';
 
@@ -136,7 +137,7 @@ const OrgLanding = (props: Props) => {
 						)}
 						{orgData.website && (
 							<a
-								href={orgData.website}
+								href={safeHref(orgData.website)}
 								target="_blank"
 								rel="noopener noreferrer"
 								className="org-topbar-link"

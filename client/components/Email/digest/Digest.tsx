@@ -7,6 +7,7 @@ import React from 'react';
 import Color from 'color';
 
 import { formatDate } from 'utils/dates';
+import { isColor } from 'utils/isColor';
 
 import { CommunityHeader } from '../CommunityHeader';
 import { Section } from '../Section';
@@ -36,7 +37,9 @@ type Props = {
 };
 
 export const Digest = (props: Props) => {
-	const accentColorDark = props.community.accentColorDark ?? 'black';
+	const accentColorDark = isColor(props.community.accentColorDark)
+		? props.community.accentColorDark
+		: 'black';
 
 	const hasCommunityActivity = Object.entries(props.communityItems).length > 0;
 	const hasPubActivity = Object.entries(props.pubItems).length > 0;

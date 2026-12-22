@@ -22,4 +22,5 @@ export { default as sanitizePub } from './pubSanitize';
 export { default as getReview } from './reviewGet';
 export { default as sanitizeReviews } from './reviewsSanitize';
 export { default as getScope } from './scopeGet';
+export { default as sanitizeScope } from './scopeSanitize';
 export { default as getUser } from './userGet';

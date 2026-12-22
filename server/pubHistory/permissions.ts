@@ -13,12 +13,15 @@ export const getPermissions = async ({
 }) => {
 	const {
 		elements: { activePub },
-		activePermissions: { canView, canViewDraft, canEdit },
+		activePermissions: { canView, canViewDraft, canEdit, canEditDraft },
 	} = await getScope({
 		pubId,
 		loginId: userId,
 		accessHash,
 	});
 	const isReleaseKey = activePub?.releases?.some((release) => release.historyKey === historyKey);
-	return { canCreateExport: isReleaseKey || canView || canViewDraft, canRestoreHistory: canEdit };
+	return {
+		canCreateExport: isReleaseKey || canView || canViewDraft,
+		canRestoreHistory: canEdit || canEditDraft,
+	};
 };

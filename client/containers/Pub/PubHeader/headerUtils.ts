@@ -1,6 +1,7 @@
 import type { DocJson, Pub } from 'types';
 
 import { type EditorChangeObject, getJSON } from 'client/components/Editor';
+import { safeHref } from 'utils/safeUrls';
 
 // The "formatted download" is the file that the pub manager can upload themselves to represent the
 // pub. It's stored in pub.downloads, but it's treated as a kind of special case.
@@ -10,7 +11,7 @@ export const getFormattedDownload = (downloads: Pub['downloads']) => {
 	}
 	return downloads.reduce((prev, curr) => {
 		const currIsNewer = !prev || !prev.createdAt || curr.createdAt > prev.createdAt;
-		if (curr.type === 'formatted' && currIsNewer) {
+		if (curr.type === 'formatted' && currIsNewer && safeHref(curr.url)) {
 			return curr;
 		}
 		return prev;

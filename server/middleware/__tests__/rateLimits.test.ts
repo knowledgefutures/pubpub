@@ -24,7 +24,7 @@ beforeEach(() => {
 	vi.spyOn(console, 'log').mockImplementation(() => undefined);
 });
 
-const randomIp = () => `2001:db8::${randomBytes(8).toString('hex').match(/.{4}/g)?.join(':')}`;
+const randomIp = () => `2001:db8:${randomBytes(4).toString('hex').match(/.{4}/g)?.join(':')}::1`;
 
 const newUser = async () => {
 	const models = modelize`User user {}`;
@@ -159,4 +159,39 @@ describe('GET /api/workerTasks', () => {
 		await poll(loggedOut, ip).expect(429);
 		await poll(loggedOut, randomIp()).expect(201);
 	}, 120000);
+});
+
+describe('login', () => {
+	it('limits refused logins for one email', async () => {
+		const agent = await login();
+		const { maxRequests } = rateLimits.login.perEmail;
+		const statuses = await send(maxRequests + 1, () =>
+			agent
+				.post('/api/login')
+				.set('X-Forwarded-For', randomIp())
+				.send({ email: 'nobody@example.org', password: 'x' }),
+		);
+		expect(statuses.filter((status) => status === 429)).toHaveLength(1);
+	});
+});
+
+describe('link proposals and subscriptions', () => {
+	it('limits each user looking up links', async () => {
+		const { agent } = await newUser();
+		const propose = () => agent.get('/api/pubEdgeProposal?object=x');
+		const statuses = await send(rateLimits.pubEdgeProposal.perUser.maxRequests, propose);
+		expect(new Set(statuses)).toEqual(new Set([200]));
+		await propose().expect(429);
+	}, 60000);
+
+	it('limits each address subscribing', async () => {
+		const ip = randomIp();
+		const loggedOut = await login();
+		const subscribe = (from: string) =>
+			loggedOut.post('/api/subscribe').set('CF-Connecting-IP', from).send({ email: 'x' });
+		const statuses = await send(rateLimits.subscribe.perIp.maxRequests, () => subscribe(ip));
+		expect(new Set(statuses)).toEqual(new Set([400]));
+		await subscribe(ip).expect(429);
+		await subscribe(randomIp()).expect(400);
+	}, 60000);
 });

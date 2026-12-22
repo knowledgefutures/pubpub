@@ -7,6 +7,7 @@ import {
 	ScopeDropdown,
 	UserNotificationsPopover,
 } from 'components';
+import { accountPageUrl, mainSiteUrl } from 'utils/canonicalUrls';
 import { canSelectCommunityForDevelopment } from 'utils/environment';
 import { usePageContext } from 'utils/hooks';
 
@@ -97,9 +98,9 @@ const GlobalControls = (props: Props) => {
 							}
 						/>
 					)}
-					{loginData.isSuperAdmin && (
+					{loginData.isStaff && (
 						<GlobalControlsButton
-							href="/superadmin"
+							href={accountPageUrl('/superadmin')}
 							mobileOrDesktop={{ text: 'Superadmin' }}
 						/>
 					)}
@@ -129,9 +130,9 @@ const GlobalControls = (props: Props) => {
 							}
 						/>
 					)}
-					{loginData.isSuperAdmin && (
+					{loginData.isStaff && (
 						<GlobalControlsButton
-							href="/superadmin"
+							href={mainSiteUrl('/superadmin')}
 							mobileOrDesktop={{ text: 'Superadmin' }}
 						/>
 					)}
@@ -140,6 +141,7 @@ const GlobalControls = (props: Props) => {
 						mobileOrDesktop={{ text: 'PubPub Platform (new!)' }}
 					/> */}
 					{renderSearch()}
+					{renderNotificiations()}
 				</>
 			);
 		}

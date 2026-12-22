@@ -17,6 +17,7 @@ import { getPrimaryCollectionPub } from 'utils/collections/primary';
 import createDeposit, { getDois } from 'utils/crossref/createDeposit';
 
 import { vetDepositIssns } from './issnGate';
+import { canRegisterDoi } from './ownership';
 import { submitDoiData } from './submit';
 
 const collectionIncludes = [
@@ -160,6 +161,36 @@ export const getDoiData = (
 		})
 		.then(vetDepositIssns);
 
+const assertDepositDoisAvailable = async ({ communityId, collectionId, pubId }, dois) => {
+	const [community, collection, collectionPub, pub, depositTarget] = await Promise.all([
+		findCommunity(communityId),
+		collectionId && findCollection(collectionId),
+		pubId && findPrimaryCollectionPubForPub(pubId),
+		pubId && Pub.findByPk(pubId),
+		getCommunityDepositTarget(communityId, true),
+	]);
+	const targets = { pub, collection: collectionPub ? collectionPub.collection : collection };
+	await Promise.all(
+		(['pub', 'collection'] as const).map(async (kind) => {
+			const doi = dois[kind];
+			const target = targets[kind];
+			if (
+				doi &&
+				target &&
+				!(await canRegisterDoi({
+					community: expect(community).toJSON(),
+					depositTarget,
+					kind,
+					target,
+					doi,
+				}))
+			) {
+				throw new Error(`The DOI ${doi} cannot be deposited by this community.`);
+			}
+		}),
+	);
+};
+
 export const setDoiData = async (
 	{ communityId, collectionId, pubId, contentVersion, reviewType, reviewRecommendation },
 	doiTarget,
@@ -173,7 +204,7 @@ export const setDoiData = async (
 		reviewRecommendation,
 	};
 
-	const ids = { collectionId, pubId };
+	const ids = { communityId, collectionId, pubId };
 
 	// peer reviews in crossref require a rel:program with isReviewOf relation,
 	// so we cannot do the two-phase deposit (disconnect then connect) that we
@@ -182,6 +213,7 @@ export const setDoiData = async (
 		const timestamp = new Date().getTime();
 		const depositJson = await getDoiData(depositParams, doiTarget, timestamp);
 		const { deposit, dois } = depositJson;
+		await assertDepositDoisAvailable(ids, dois);
 		await submitDoiData(deposit, timestamp, communityId);
 		await Promise.all([
 			persistDoiData(ids, dois),
@@ -198,17 +230,19 @@ export const setDoiData = async (
 	const timestampDisconnected = new Date().getTime();
 	const timestampConnected = timestampDisconnected + 1;
 	// (1) Create the disconnected deposit.
-	const { deposit: depositDisconnected } = await getDoiData(
+	const { deposit: depositDisconnected, dois: doisToDeposit } = await getDoiData(
 		depositParams,
 		doiTarget,
 		timestampDisconnected,
 		false, // Exclude relationships (connections).
 	);
+	await assertDepositDoisAvailable(ids, doisToDeposit);
 	// (2) Submit the disconnected deposit.
 	await submitDoiData(depositDisconnected, timestampDisconnected, communityId);
 	// (3) Create the connected deposit.
 	const depositJson = await getDoiData(depositParams, doiTarget, timestampConnected);
 	const { deposit: depositConnected, dois } = depositJson;
+	await assertDepositDoisAvailable(ids, dois);
 	// (4) Submit the connected deposit.
 	await submitDoiData(depositConnected, timestampConnected, communityId);
 	// (5) Store the DOIs and Crossref deposit record.

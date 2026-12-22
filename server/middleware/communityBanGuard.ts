@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 
 import { isUserBannedInCommunityByHostname } from 'server/communityBan/queries';
+import { runWithRequestLimits } from 'server/requestLimits';
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'DELETE', 'PATCH']);
 
@@ -11,7 +12,7 @@ const EXEMPT_PATHS = new Set([
 	'/api/signup',
 	'/api/health',
 	'/api/pubs/many',
-	'/api/activityItems',
+	'/api/activityitems',
 	'/api/ev',
 	'/api/subscribe',
 ]);
@@ -19,9 +20,9 @@ const EXEMPT_PATHS = new Set([
 const isExempt = (path: string) => {
 	if (EXEMPT_PATHS.has(path)) return true;
 	// community moderation endpoints must remain accessible so admins can retract flags
-	if (path.startsWith('/api/communityBans')) return true;
+	if (path.startsWith('/api/communitybans')) return true;
 	// superadmin spam management must not be blocked
-	if (path.startsWith('/api/spamTags')) return true;
+	if (path.startsWith('/api/spamtags')) return true;
 
 	return false;
 };
@@ -32,11 +33,8 @@ const isExempt = (path: string) => {
  */
 export const communityBanGuard = () => {
 	return async (req: Request, res: Response, next: NextFunction) => {
-		if (
-			!MUTATING_METHODS.has(req.method) ||
-			!req.path.startsWith('/api') ||
-			isExempt(req.path)
-		) {
+		const path = req.path.toLowerCase();
+		if (!MUTATING_METHODS.has(req.method) || !path.startsWith('/api') || isExempt(path)) {
 			return next();
 		}
 
@@ -48,7 +46,7 @@ export const communityBanGuard = () => {
 		const banned = await isUserBannedInCommunityByHostname(userId, req.hostname);
 
 		if (!banned) {
-			return next();
+			return runWithRequestLimits({ mutatingUserId: userId }, next);
 		}
 
 		return res.status(403).json({

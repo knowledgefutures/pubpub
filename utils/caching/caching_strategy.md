@@ -15,6 +15,26 @@ This means that public facing pages for non-logged in users are cached, as those
 
 Pages are cached for a certain period of time (1 month) or until purged.
 
+## The `pp-lic` cookie
+
+`pp-lic` is `pp-lo` for a signed-out visitor, and `pp-li-<hash>` for a signed-in user. A session counts on one host only, so the cookie is set per host too. It used to be shared by every host under `.pubpub.org` (or `.duqduq.org`). A browser can still send that copy next to the one for its host, until the copy is removed or 30 days have passed.
+
+The app removes the shared copy whenever it sets the cookie, and corrects a missing, wrong, or repeated value on any request that reaches it (`refreshCacheCookie`): a signed-in user gets the right one, and a signed-out visitor none. That response is not cached.
+
+| Who                                       | Cookies sent                              | What happens                                                                                                               |
+| ----------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Signed out on this host                   | none                                      | The app answers, and leaves the cookie out.                                                                                |
+| Signed out on this host                   | `pp-lo`, from this host or shared         | A cached page.                                                                                                             |
+| Signed out here, signed in on another host | shared `pp-li-…`                          | The app answers, and removes the cookie.                                                                                  |
+| Signed out on this host                   | `pp-lo` for this host, shared `pp-li-…`   | A cached page for signed-out visitors, which is right.                                                                     |
+| Signed in on this host                    | `pp-li-…` for this host                   | The app answers.                                                                                                           |
+| Signed in on this host                    | `pp-li-…` for this host, shared `pp-li-…` | The app answers, and removes the shared copy.                                                                              |
+| Signed in on this host                    | `pp-li-…` for this host, shared `pp-lo`   | Fastly takes this for a signed-out visitor, until a request that is never cached (`/login`, most of `/api`) reaches the app. |
+
+The last row needs a shared `pp-lo` that was set after signing in here, because signing in removes it. Only a version of the app from before this change can do that, so it can happen while a deploy replaces one with the other. Fastly could rule it out by treating a request as signed out only when `req.http.Cookie` has `pp-lo` and no `pp-li-`.
+
+The rule matches `pp-lo` anywhere in the `Cookie` header, so no other cookie may have it in its name.
+
 ## Purging
 
 Pages are tagged in Fastly with so called [`Surrogate-Keys`](https://docs.fastly.com/en/guides/purging-with-surrogate-keys).

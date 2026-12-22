@@ -36,7 +36,7 @@ const getAlphabetizableValue = (note: RenderedNote) => {
 		? note.renderedStructuredValue?.html
 		: note.unstructuredValue;
 	return (sortableString || '')
-		.replace(/(<([^>]+)>)/gi, '')
+		.replace(/<[^<>]+>/g, '')
 		.toLowerCase()
 		.trim();
 };

@@ -13,6 +13,9 @@ import { validatePubRelationshipsForDeposit } from './validate';
 export const router = Router();
 
 const assertUserAuthorized = async (target, requestIds) => {
+	if (Object.values(requestIds).some((id) => id && typeof id !== 'string')) {
+		throw new ForbiddenError();
+	}
 	const permissions = await getPermissions(requestIds);
 	const isAuthenticated =
 		(target === 'pub' && permissions.pub) ||
@@ -78,7 +81,14 @@ router.post(
 	'/api/doi',
 	wrap(async (req, res) => {
 		try {
-			const { pubId } = req.body;
+			const { target, communityId, collectionId, pubId } = req.body;
+
+			await assertUserAuthorized(target, {
+				userId: req.user?.id,
+				communityId,
+				collectionId: collectionId || null,
+				pubId: pubId || null,
+			});
 
 			if (pubId) {
 				const issues = await validatePubRelationshipsForDeposit(pubId);

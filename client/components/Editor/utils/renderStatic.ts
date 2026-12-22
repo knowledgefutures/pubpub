@@ -155,7 +155,7 @@ export const getReactedDocFromJson = (doc, schema, noteManager, nodeLabels) => {
 			nodeLabels,
 		},
 	});
-	return reactedDoc.toJSON() as DocJson;
+	return { content: [], ...reactedDoc.toJSON() } as DocJson;
 };
 
 export const renderStatic = ({

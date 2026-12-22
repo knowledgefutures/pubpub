@@ -7,6 +7,7 @@ import { intersperse } from 'utils/arrays';
 import { pubShortUrl, pubUrl } from 'utils/canonicalUrls';
 import { usePageContext } from 'utils/hooks';
 import { getRelationTypeName } from 'utils/pubEdge/relations';
+import { safeHref } from 'utils/safeUrls';
 
 import './pubPreviewEdges.scss';
 
@@ -52,7 +53,7 @@ const renderEdgeLink = (
 	if (externalPublication) {
 		const { contributors, title, url } = externalPublication;
 		return (
-			<a href={url} key={edge.id} className="edge-link">
+			<a href={safeHref(url)} key={edge.id} className="edge-link">
 				{renderTitle ? (
 					title
 				) : (

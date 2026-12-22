@@ -24,7 +24,7 @@ router.get('/dash', (req, res) => {
 router.get('/dash/overview', async (req, res, next) => {
 	try {
 		if (!hostIsValid(req, 'community')) {
-			next();
+			return next();
 		}
 		const initialData = await getInitialData(req, { isDashboard: true });
 		const overviewData = await getCommunityOverview(initialData);

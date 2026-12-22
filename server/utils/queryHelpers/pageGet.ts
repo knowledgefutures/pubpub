@@ -1,6 +1,7 @@
 import type { InitialData } from 'types';
 
 import { Page } from 'server/models';
+import { withAccessHashes } from 'server/utils/accessHashes';
 import { enrichLayoutBlocksWithPubTokens, getLayoutPubsByBlock } from 'server/utils/layouts';
 
 import { createLogger } from './communityGet';
@@ -20,6 +21,7 @@ export default async function pageGet({
 				...query,
 				communityId: initialData.communityData.id,
 			},
+			attributes: withAccessHashes(Page),
 		}),
 	);
 

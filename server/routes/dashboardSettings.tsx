@@ -24,7 +24,8 @@ const getSettingsData = async (
 	isAdmin?: boolean,
 	collectionSlug?: string,
 ) => {
-	const activeCollection = initialData.scopeData.elements.activeCollection;
+	const { activePermissions, elements } = initialData.scopeData;
+	const { activeCollection } = elements;
 	const [depositTarget, pubData, archives, collectionExports, ftpTargets, underlayConfigured] =
 		await Promise.all([
 			getCommunityDepositTarget(initialData.communityData.id),
@@ -35,7 +36,9 @@ const getSettingsData = async (
 						getEdges: 'all',
 					})
 				: null,
-			isAdmin ? getCommunityExports(initialData.communityData.id) : null,
+			activePermissions.canAdminCommunity
+				? getCommunityExports(initialData.communityData.id)
+				: null,
 			isAdmin && collectionSlug && activeCollection
 				? getCollectionExports(activeCollection.id)
 				: null,

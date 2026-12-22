@@ -4,7 +4,9 @@ import type * as types from 'types';
 import { canonicalPubUrl, pubShortUrl } from 'utils/canonicalUrls';
 import { getAllPubContributors } from 'utils/contributors';
 import { formatDate } from 'utils/dates';
+import { parseInertHtml } from 'utils/inertDom';
 import { getPubPublishedDate } from 'utils/pub/pubDates';
+import { safeHref } from 'utils/safeUrls';
 
 import { RelationType } from './relations';
 
@@ -93,7 +95,7 @@ export const getValuesFromPubEdge = (
 			description,
 			publishedAt: publicationDate && formatDate(publicationDate, { inUtcTime: true }),
 			title,
-			url,
+			url: safeHref(url),
 		};
 	}
 	return {};
@@ -109,9 +111,7 @@ export const createCandidateEdge = (resource, relationType = RelationType.Reply)
 
 export const stripMarkupFromString = (string) => {
 	if (string) {
-		const div = document.createElement('div');
-		div.innerHTML = string;
-		return div.innerText;
+		return parseInertHtml(string).innerText;
 	}
 	return string;
 };

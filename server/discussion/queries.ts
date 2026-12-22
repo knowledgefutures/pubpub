@@ -14,6 +14,7 @@ import {
 } from 'server/models';
 import { createThread } from 'server/thread/queries';
 import { createThreadComment } from 'server/threadComment/queries';
+import { assertDocRenders } from 'server/utils/assertDocRenders';
 import { ForbiddenError } from 'server/utils/errors';
 import { expect } from 'utils/assert';
 import { getReadableDateInYear } from 'utils/dates';
@@ -83,6 +84,7 @@ export const createDiscussion = async (options: CreateDiscussionOpts) => {
 		commenterName,
 		userId,
 	} = options;
+	assertDocRenders(content);
 
 	const discussions = await Discussion.findAll({
 		where: { pubId },
@@ -160,7 +162,7 @@ export const updateDiscussion = async (values, permissions) => {
 	const updatedValues: { [k: string]: any } = {};
 
 	const finders = await Promise.all([
-		Discussion.findOne({ where: { id: discussionId } }),
+		Discussion.findOne({ where: { id: discussionId, pubId } }),
 		Pub.findOne({ where: { id: pubId }, attributes: ['id', 'labels'] }),
 	]);
 

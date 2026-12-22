@@ -1,4 +1,5 @@
 import { Collection, CollectionAttribution, includeUserModel } from 'server/models';
+import { withAccessHashes } from 'server/utils/accessHashes';
 
 import { stripFalsyIdsFromQuery } from './util';
 
@@ -17,6 +18,7 @@ export const getCollection = async ({
 			slug: collectionSlug,
 			communityId,
 		}),
+		attributes: withAccessHashes(Collection),
 		include: [
 			{
 				model: CollectionAttribution,

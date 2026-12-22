@@ -9,14 +9,18 @@ import {
 	Column,
 	DataType,
 	Default,
+	DefaultScope,
 	Index,
 	Model,
 	PrimaryKey,
 	Table,
 } from 'sequelize-typescript';
 
+import { accessHashes } from 'server/utils/accessHashes';
+
 import { Community } from '../models';
 
+@DefaultScope(() => ({ attributes: { exclude: [...accessHashes] } }))
 @Table
 export class Page extends Model<InferAttributes<Page>, InferCreationAttributes<Page>> {
 	public declare toJSON: <M extends Model>(this: M) => SerializedModel<M>;

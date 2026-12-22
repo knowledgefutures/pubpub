@@ -7,20 +7,26 @@ import {
 import { defaultMarks, defaultNodes } from 'components/Editor/schemas';
 import { mapObject } from 'utils/objects';
 
+import { withCleanOutput } from './outputSpec';
+
 export const buildSchema = (customNodes = {}, customMarks = {}) => {
 	const schemaNodes = mapObject(
 		{
 			...defaultNodes,
 			...customNodes,
 		},
-		(nodeSpec, nodeKey) => amendNodeSpecWithSuggestedEdits(nodeKey, nodeSpec),
+		(nodeSpec, nodeKey) =>
+			nodeSpec && withCleanOutput(amendNodeSpecWithSuggestedEdits(nodeKey, nodeSpec)),
 	);
 
-	const schemaMarks = {
-		...defaultMarks,
-		...customMarks,
-		...suggestedEditMarks,
-	};
+	const schemaMarks = mapObject(
+		{
+			...defaultMarks,
+			...customMarks,
+			...suggestedEditMarks,
+		},
+		(markSpec) => markSpec && withCleanOutput(markSpec),
+	);
 
 	/* Filter out undefined (e.g. overwritten) nodes and marks */
 	Object.keys(schemaNodes).forEach((nodeKey) => {

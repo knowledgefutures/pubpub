@@ -11,6 +11,7 @@ import { formatDate } from 'utils/dates';
 
 import { Button, Section } from '..';
 import { BaseTableStyle } from '../shared';
+import { truncateTitle } from '../truncateTitle';
 
 type Props = {
 	accentColorDark: string;
@@ -59,7 +60,7 @@ export const DigestIntro = (props: Props) => {
 								<TextCellStyle>
 									This digest is a compilation of activity in the&nbsp;
 									<a href={communityUrl(props.community)}>
-										{props.community.title}
+										{truncateTitle(props.community.title)}
 									</a>
 									&nbsp;community for the day of&nbsp;
 									{formatDate(date)}.

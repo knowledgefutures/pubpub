@@ -27,7 +27,7 @@ export class TableView extends BaseTableView {
 			}
 			if (label) {
 				const caption = document.createElement('caption');
-				caption.innerHTML = label;
+				caption.textContent = label;
 				table.append(caption);
 			}
 		}

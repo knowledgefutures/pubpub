@@ -19,16 +19,13 @@ const TIMEOUT_MS = 8000;
 
 const fetchPage = async (url: string): Promise<string | null> => {
 	try {
-		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 		const res = await fetchPublicUrl(url, {
 			headers: {
 				'User-Agent': 'Mozilla/5.0 (compatible; PubPub/7.0; +https://pubpub.org)',
 				Accept: 'text/html,application/xhtml+xml',
 			},
-			signal: controller.signal,
+			timeoutMs: TIMEOUT_MS,
 		});
-		clearTimeout(timer);
 		if (!res.ok) return null;
 		const ct = res.headers.get('content-type') || '';
 		if (!ct.includes('text/html') && !ct.includes('xhtml')) return null;
@@ -40,13 +37,10 @@ const fetchPage = async (url: string): Promise<string | null> => {
 
 const fetchCss = async (url: string): Promise<string | null> => {
 	try {
-		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 		const res = await fetchPublicUrl(url, {
 			headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PubPub/7.0; +https://pubpub.org)' },
-			signal: controller.signal,
+			timeoutMs: TIMEOUT_MS,
 		});
-		clearTimeout(timer);
 		if (!res.ok) return null;
 		const text = await res.text();
 		// Only return first 200KB to avoid huge files

@@ -8,6 +8,7 @@ import { Suggest } from '@blueprintjs/select';
 import { useDebounce } from 'use-debounce';
 
 import { apiFetch } from 'client/utils/apiFetch';
+import { accountPageUrl } from 'utils/canonicalUrls';
 
 import './citationBuilder.scss';
 
@@ -117,7 +118,7 @@ const CitationBuilder = (props: Props) => {
 					rightIcon="exchange"
 					intent="primary"
 					className="zotero-link-button"
-					href="/legal/settings"
+					href={accountPageUrl('/legal/settings')}
 					text="Connect Zotero"
 				/>
 			) : null}

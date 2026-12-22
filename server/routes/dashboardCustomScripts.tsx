@@ -14,7 +14,7 @@ export const router = Router();
 router.get('/dash/scripts', async (req, res, next) => {
 	try {
 		if (!hostIsValid(req, 'community')) {
-			next();
+			return next();
 		}
 		const initialData = await getInitialData(req, { isDashboard: true });
 		const { scopeData, communityData } = initialData;

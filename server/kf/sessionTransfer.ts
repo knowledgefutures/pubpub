@@ -1,10 +1,16 @@
-/** One-time tokens that carry a login from the platform domain to a custom domain. */
+/** One-time tokens that carry a login from the app's own host to a community's. */
+
+import type { Request } from 'express';
+
+import type { StaffVisit } from 'types';
 
 import * as crypto from 'node:crypto';
 import { QueryTypes } from 'sequelize';
 
 import { Community } from 'server/models';
 import { sequelize } from 'server/sequelize';
+import { getPublicHost } from 'server/utils/publicHost';
+import { isDuqDuq } from 'utils/environment';
 
 import { decryptPayload, encryptPayload } from './oidc.server';
 
@@ -18,14 +24,16 @@ export type SessionSetData = {
 	r: string;
 	s?: string | null;
 	rt?: string | null;
+	/** Mark of the browser that started the login on this host */
+	m?: string;
+	again?: boolean;
+	/** A staff visit to start with the session */
+	v?: StaffVisit;
 };
 
 type SessionSetPayload = SessionSetData & { h: string; n: string; exp: number };
 
-/**
- * Returns true if the host is a platform subdomain (*.pubpub.org or *.duqduq.org)
- * where the shared session cookie works across subdomains.
- */
+/** Returns true if the host is a platform subdomain (*.pubpub.org or *.duqduq.org). */
 export function isPlatformSubdomain(host: string): boolean {
 	return host.endsWith('.pubpub.org') || host.endsWith('.duqduq.org');
 }
@@ -37,6 +45,24 @@ function appHostname(): string | null {
 		return null;
 	}
 }
+
+export function isAppHost(req: Request): boolean {
+	// In development `localhost` holds the host the browser asked for.
+	const devHost = String(req.headers.localhost ?? '').split(':')[0];
+	const app = appHostname();
+	return app !== null && [getPublicHost(req), devHost].includes(app);
+}
+
+/** A community's address on the platform, whether or not it has a custom domain. */
+export const getPlatformHost = (subdomain: string) =>
+	`${subdomain}.${isDuqDuq() ? 'duqduq.org' : 'pubpub.org'}`;
+
+/** False in local development, where one host serves the app and a community. */
+export const hasCommunityHosts = () => isPlatformSubdomain(appHostname() ?? '');
+
+/** Whether a login for this host needs a session of its own, made there. */
+export const isCommunityHost = (host: string): boolean =>
+	hasCommunityHosts() && host !== appHostname();
 
 /** A host a login may return to: a platform subdomain, the app itself, or a community's custom domain. */
 export async function isKnownHost(host: unknown): Promise<boolean> {
@@ -85,6 +111,6 @@ export async function redeemSessionSetToken(token: unknown, host: string): Promi
 	}
 	if (!(Date.now() <= payload.exp)) return { ok: false, reason: 'expired' };
 	if (!(await claimNonce(payload.n, payload.exp))) return { ok: false, reason: 'used' };
-	const { u, r, s, rt } = payload;
-	return { ok: true, data: { u, r, s, rt } };
+	const { u, r, s, rt, m, again, v } = payload;
+	return { ok: true, data: { u, r, s, rt, m, again, v } };
 }

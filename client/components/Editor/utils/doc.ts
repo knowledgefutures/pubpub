@@ -2,6 +2,8 @@ import type { DocJson } from 'types';
 
 import { DOMParser, Node, type Schema } from 'prosemirror-model';
 
+import { parseInertHtml } from 'utils/inertDom';
+
 import { editorSchema } from './schema';
 
 export const getEmptyDoc = (): DocJson => {
@@ -27,9 +29,7 @@ export const isEmptyDocNode = (doc: Node) => {
 };
 
 export const getDocForHtmlString = (htmlString: string, schema: Schema) => {
-	const wrapperElem = document.createElement('div');
-	wrapperElem.innerHTML = htmlString;
-	return DOMParser.fromSchema(schema).parse(wrapperElem);
+	return DOMParser.fromSchema(schema).parse(parseInertHtml(htmlString));
 };
 
 export const jsonToNode = (doc: DocJson, schema: Schema = editorSchema) => {

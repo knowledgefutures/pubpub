@@ -105,3 +105,7 @@ export const baseVisibility = [
 		include: [includeUserModel({ as: 'users' })],
 	},
 ];
+
+/* Visitors only see their own membership */
+export const filterVisibleMembers = (members, canView, loginId) =>
+	canView ? members : members?.filter((member) => member.userId === loginId);

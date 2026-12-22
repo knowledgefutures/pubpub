@@ -2,6 +2,7 @@ import { type CreationAttributes, Op } from 'sequelize';
 import { promisify } from 'util';
 
 import { Signup, User } from 'server/models';
+import { isStaffVisitBy, isTokenRequestBy, requestAllowsStaffRights } from 'server/requestLimits';
 import { subscribeUser } from 'server/utils/mailchimp';
 import { expect } from 'utils/assert';
 import { normalizeOrcid } from 'utils/orcid';
@@ -112,10 +113,35 @@ export const updateUser = (
 	}).then(() => filteredValues);
 };
 
-export const isUserSuperAdmin = async ({ userId }: { userId: undefined | null | string }) => {
-	if (userId) {
-		const user = expect(await User.findOne({ where: { id: userId } }));
-		return user.isSuperAdmin;
+type MaybeUserId = undefined | null | string;
+
+/** Whether this account is a superadmin's, whoever is asking. Not a permission check. */
+export const isSuperAdminAccount = async ({ userId }: { userId: MaybeUserId }) => {
+	if (!userId) {
+		return false;
 	}
-	return false;
+	const user = expect(await User.findOne({ where: { id: userId } }));
+	return user.isSuperAdmin;
+};
+
+/** Whether the acting user can do staff things here. */
+export const canActAsSuperAdmin = async ({ userId }: { userId: MaybeUserId }) => {
+	if (!userId || isTokenRequestBy(userId) || !requestAllowsStaffRights()) {
+		return false;
+	}
+	return isSuperAdminAccount({ userId });
+};
+
+/** Whether the acting user can do staff things in this community, which includes a staff visit. */
+export const canActAsSuperAdminInCommunity = async ({
+	userId,
+	communityId,
+}: {
+	userId: MaybeUserId;
+	communityId: string;
+}) => {
+	if (userId && isStaffVisitBy(userId, communityId)) {
+		return true;
+	}
+	return canActAsSuperAdmin({ userId });
 };

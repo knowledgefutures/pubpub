@@ -4,6 +4,7 @@ import type { createCachePurgeDebouncer } from './createCachePurgeDebouncer';
 
 import { defer } from 'server/utils/deferred';
 
+import { getPPLic } from './getHashedUserId';
 import { shouldntPurge } from './skipPurgeConditions';
 
 const ALLOWED_METHODS = ['POST', 'PUT', 'DELETE', 'PATCH'] as const;
@@ -18,6 +19,10 @@ const nonPurgeNonGetRoutes = {
 	'/api/register': ['POST'],
 	'/api/signup': ['POST'],
 	'/api/subscribe': ['POST'],
+	'/api/password-reset': ['POST'],
+	'/api/ev': ['POST'],
+	'/api/editor/latex-render': ['POST'],
+	'/api/editor/citation-format': ['POST'],
 	'/api/activityItems': ['POST'],
 	/** Exports get purged in the export task */
 	'/api/export': ['POST'],
@@ -34,6 +39,12 @@ const nonPurgeNonGetRoutes = {
 } satisfies {
 	[Path in `/api/${string}`]: AllowedMethods[];
 };
+
+const nonPurgeMethodsByPath = new Map<string, readonly string[]>(
+	Object.entries(nonPurgeNonGetRoutes).map(([path, methods]) => [path.toLowerCase(), methods]),
+);
+
+const HOSTNAME = /^[a-z0-9_-]+(\.[a-z0-9_-]+)*$/i;
 
 const userPaths = [
 	'/api/userNotifications',
@@ -55,18 +66,19 @@ async function getSurrogateTag(req: Request) {
 		return null;
 	}
 
+	/** Express matches routes in any case, with or without a trailing slash */
+	const path = req.path.toLowerCase().replace(/\/$/, '');
+
 	/** Very strong fail safe, but don't purge cache on non-API requests */
-	if (!req.path.startsWith('/api')) {
+	if (!path.startsWith('/api')) {
 		return null;
 	}
 
-	const shouldNotPurgeMethodsForPath = nonPurgeNonGetRoutes[req.path];
-
-	if (shouldNotPurgeMethodsForPath && shouldNotPurgeMethodsForPath.includes(req.method)) {
+	if (nonPurgeMethodsByPath.get(path)?.includes(req.method)) {
 		return null;
 	}
 
-	if (otherNonPurgeRoutes.test(req.path)) {
+	if (otherNonPurgeRoutes.test(path)) {
 		return null;
 	}
 
@@ -74,14 +86,12 @@ async function getSurrogateTag(req: Request) {
 	 * These routes only affect the user who made the request and should affect the cache across
 	 * communities
 	 */
-	if (userPaths.some((path) => path === req.path)) {
-		return req.cookies['pp-lic'];
+	if (userPaths.some((userPath) => userPath.toLowerCase() === path)) {
+		return req.user ? getPPLic(req.user) : null;
 	}
 
 	/** On Fastly, we set the surrogate tag to the hostname */
-	const surrogateTag = req.hostname;
-
-	return surrogateTag;
+	return HOSTNAME.test(req.hostname) ? req.hostname : null;
 }
 
 /** Purge domain cache on CRUD operations */

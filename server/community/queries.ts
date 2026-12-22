@@ -21,12 +21,33 @@ import { getCommunityIdsFromOrgMemberships } from 'server/orgMember/queries';
 import { sequelize } from 'server/sequelize';
 import { getSpamTagForCommunity } from 'server/spamTag/communityQueries';
 import { defer } from 'server/utils/deferred';
+import { BadRequestError } from 'server/utils/errors';
 import { subscribeUser } from 'server/utils/mailchimp';
 import { postToSlackAboutNewCommunity } from 'server/utils/slack';
 import { addWorkerTask } from 'server/utils/workers';
 import { isProd } from 'utils/environment';
-import { generateHash } from 'utils/hashes';
+import { generateAccessHash } from 'utils/hashes';
 import { slugifyString } from 'utils/strings';
+
+const forbiddenSubdomains = [
+	'v1',
+	'v2',
+	'v3',
+	'v4',
+	'v5',
+	'v6',
+	'v7',
+	'v8',
+	'www',
+	'dev',
+	'analytics',
+	'assets',
+	'jake',
+	'resize',
+	'help',
+	'testing',
+	'test',
+];
 
 export class CommunityURLAlreadyExistsError extends Error {}
 
@@ -63,26 +84,7 @@ export const createCommunity = async (
 	const newCommunityId = uuidv4();
 	const homePageId = uuidv4();
 	const subdomain = slugifyString(inputValues.subdomain);
-	const forbiddenSubdomains = [
-		'v1',
-		'v2',
-		'v3',
-		'v4',
-		'v5',
-		'v6',
-		'v7',
-		'v8',
-		'www',
-		'dev',
-		'analytics',
-		'assets',
-		'jake',
-		'resize',
-		'help',
-		'testing',
-		'test',
-	];
-	if (forbiddenSubdomains.indexOf(subdomain) > -1) {
+	if (forbiddenSubdomains.includes(subdomain)) {
 		throw new CommunityURLAlreadyExistsError('URL already used');
 	}
 	const existingCommunity = await Community.findOne({
@@ -121,7 +123,7 @@ export const createCommunity = async (
 		communityId: newCommunityId,
 		isPublic: true,
 		layout: newCommunityHomeLayout,
-		viewHash: generateHash(8),
+		viewHash: generateAccessHash(),
 	};
 	await Page.create(newpage);
 	if (alertAndSubscribe) {
@@ -168,7 +170,15 @@ export const updateCommunity = async (
 	// @ts-expect-error ts-migrate(2339) FIXME: Property 'subdomain' does not exist on type '{}'.
 	if (filteredValues.subdomain) {
 		// @ts-expect-error ts-migrate(2339) FIXME: Property 'subdomain' does not exist on type '{}'.
-		filteredValues.subdomain = slugifyString(filteredValues.subdomain);
+		const subdomain = slugifyString(filteredValues.subdomain);
+		if (forbiddenSubdomains.includes(subdomain)) {
+			const community = await getCommunity(inputValues.communityId);
+			if (community?.subdomain !== subdomain) {
+				throw new BadRequestError(new Error('URL already used'));
+			}
+		}
+		// @ts-expect-error ts-migrate(2339) FIXME: Property 'subdomain' does not exist on type '{}'.
+		filteredValues.subdomain = subdomain;
 	}
 
 	await Community.update(filteredValues, {

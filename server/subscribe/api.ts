@@ -1,11 +1,16 @@
 import { Router } from 'express';
+import { z } from 'zod';
 
 import { subscribeToMailchimp } from './queries';
 
 export const router = Router();
 
 router.post('/api/subscribe', (req, res) => {
-	return subscribeToMailchimp(req.body)
+	const email = z.string().email().safeParse(req.body.email);
+	if (!email.success) {
+		return res.status(400).json('Invalid email');
+	}
+	return subscribeToMailchimp(email.data)
 		.then(() => {
 			return res.status(200).json(true);
 		})

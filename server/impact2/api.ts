@@ -129,8 +129,7 @@ router.get('/api/impact2/debug', async (req, res, next) => {
 			return next();
 		}
 		const initialData = await getInitialData(req, { isDashboard: true });
-		const { canView } = initialData.scopeData.activePermissions;
-		if (!canView) {
+		if (!initialData.scopeData.activePermissions.canViewCommunity) {
 			throw new ForbiddenError();
 		}
 
@@ -177,8 +176,7 @@ router.get('/api/impact2', async (req, res, next) => {
 			return next();
 		}
 		const initialData = await getInitialData(req, { isDashboard: true });
-		const { canView } = initialData.scopeData.activePermissions;
-		if (!canView) {
+		if (!initialData.scopeData.activePermissions.canViewCommunity) {
 			throw new ForbiddenError();
 		}
 
@@ -203,7 +201,8 @@ router.get('/api/impact2', async (req, res, next) => {
 			result = await fetchPubAnalytics(hostname, pubSlug, startDate, endDate);
 		} else if (collectionId) {
 			// Collection scope: community data + pub cache enrichment
-			const collection = await Collection.findByPk(collectionId, {
+			const collection = await Collection.findOne({
+				where: { id: collectionId, communityId: communityData.id },
 				attributes: ['slug'],
 			});
 			if (!collection) {

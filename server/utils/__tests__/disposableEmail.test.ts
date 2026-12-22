@@ -1,6 +1,13 @@
 import { getEmailDomain, isDisposableEmail } from '../disposableEmail';
 
 describe('isDisposableEmail', () => {
+	it('reads very long values quickly', () => {
+		const start = performance.now();
+		expect(isDisposableEmail(`a@${'.'.repeat(80_000)}a`)).toBe(false);
+		expect(isDisposableEmail(`a@${'a.'.repeat(40_000)}com`)).toBe(false);
+		expect(performance.now() - start).toBeLessThan(500);
+	});
+
 	it('matches domains from the vendored list and local additions', () => {
 		expect(isDisposableEmail('someone@mailinator.com')).toBe(true);
 		expect(isDisposableEmail('someone@euploading.com')).toBe(true);

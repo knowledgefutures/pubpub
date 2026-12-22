@@ -9,6 +9,7 @@ import { resolve } from 'path';
 import { env } from 'server/env';
 
 import { isRequestAborted } from '../abort';
+import { redirectUncached } from './redirectUncached';
 
 export enum PubPubApplicationError {
 	ForbiddenSlug = 'forbidden-slug',
@@ -131,7 +132,7 @@ export const handleErrors = (req: Request, res: Response, next: NextFunction) =>
 
 		if (err.message.indexOf('UseCustomDomain:') === 0) {
 			const customDomain = err.message.split(':')[1];
-			return res.redirect(`https://${customDomain}${req.originalUrl}`);
+			return redirectUncached(res, `https://${customDomain}${req.originalUrl}`);
 		}
 
 		if (err instanceof HTTPStatusError) {
@@ -173,7 +174,7 @@ export const errorMiddleware = (err: Error, _, res: Response, next: NextFunction
 		res.destroy();
 	} else if (err instanceof HTTPStatusError) {
 		if (!res.headersSent) {
-			res.status(err.status).send(err.message);
+			res.status(err.status).type('text').send(err.message);
 		}
 	} else if (!res.headersSent) {
 		res.status(500);

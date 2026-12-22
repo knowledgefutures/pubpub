@@ -14,6 +14,7 @@ import type * as types from 'types';
 import { env } from 'server/env';
 import { expect } from 'utils/assert';
 import { aes256Decrypt } from 'utils/crypto';
+import { pathSegment } from 'utils/pathSegment';
 
 import { postToCrossref, resolveCrossrefCredentials } from './submit';
 
@@ -92,7 +93,7 @@ const updateDataciteUrl = async (
 		},
 	};
 
-	const response = await fetch(`${dataciteUrl}/${doi}`, {
+	const response = await fetch(`${dataciteUrl}/${doi.split('/').map(pathSegment).join('/')}`, {
 		method: 'PUT',
 		headers: {
 			'Content-Type': 'application/vnd.api+json',

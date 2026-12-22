@@ -65,6 +65,7 @@ import { UserNotification } from './userNotification/model';
 import { UserNotificationPreferences } from './userNotificationPreferences/model';
 import { UserScopeVisit } from './userScopeVisit/model';
 import { UserSubscription } from './userSubscription/model';
+import { excludeAccessHashesFromIncludes } from './utils/accessHashes';
 import { Visibility } from './visibility/model';
 import { VisibilityUser } from './visibilityUser/model';
 import { WorkerTask } from './workerTask/model';
@@ -137,6 +138,8 @@ sequelize.addModels([
 	UnderlayPushEntry,
 	UnderlayPushLog,
 ]);
+
+sequelize.addHook('beforeFind', excludeAccessHashesFromIncludes);
 
 export const { facetModels, FacetBinding } = createSequelizeModelsFromFacetDefinitions(sequelize);
 

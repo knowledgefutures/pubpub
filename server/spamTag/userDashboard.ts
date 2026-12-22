@@ -185,7 +185,8 @@ const getSpamTagStatusWhereQuery = (status: undefined | types.SpamStatus[] | nul
 };
 
 const getQueryOrdering = (ordering: types.SpamUserQueryOrdering): [any, string][] => {
-	const { field, direction } = ordering;
+	const { field } = ordering;
+	const direction = ordering.direction === 'ASC' ? 'ASC' : 'DESC';
 	if (field === 'discussion-count') {
 		return [
 			[
@@ -202,7 +203,10 @@ const getQueryOrdering = (ordering: types.SpamUserQueryOrdering): [any, string][
 	if (field === 'activity-count') {
 		return [[literal(activityCountSubquery), direction]];
 	}
-	return [[...orderableFields[field as keyof typeof orderableFields], direction]] as any;
+	const orderableField =
+		orderableFields[field as keyof typeof orderableFields] ??
+		orderableFields['user-created-at'];
+	return [[...orderableField, direction]] as any;
 };
 
 export type UserSpamManagementRow =

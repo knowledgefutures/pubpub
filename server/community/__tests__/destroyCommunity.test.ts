@@ -6,6 +6,8 @@
  *
  * (Or run both together — they're independent files.)
  */
+import { vi } from 'vitest';
+
 import {
 	Collection,
 	CollectionAttribution,
@@ -21,6 +23,11 @@ import {
 } from 'server/models';
 import { ARCHIVE_COMMUNITY_ID } from 'server/utils/systemEntities';
 import { login, modelize, setup, teardown } from 'stubstub';
+
+const { updateDoiUrlsBestEffort } = vi.hoisted(() => ({
+	updateDoiUrlsBestEffort: vi.fn(async (_updates: { doi: string }[]) => []),
+}));
+vi.mock('server/doi/updateUrls', () => ({ updateDoiUrlsBestEffort }));
 
 // ---------------------------------------------------------------
 // Fixtures
@@ -84,6 +91,21 @@ const models = modelize`
 			User otherAdmin {}
 		}
 		Pub survivingPub {}
+		Pub {
+			doi: "10.1234/used-elsewhere"
+		}
+	}
+	Community communityWithCopiedDois {
+		Member {
+			permissions: "admin"
+			User copyingAdmin {}
+		}
+		Pub {
+			doi: "10.1234/own"
+		}
+		Pub {
+			doi: "10.1234/USED-elsewhere"
+		}
 	}
 	User outsider {}
 `;
@@ -259,4 +281,16 @@ describe('Community deletion end-to-end', () => {
 		const otherPub = await Pub.findByPk(survivingPub.id);
 		expect(otherPub).not.toBeNull();
 	});
+});
+
+it('only updates the URLs of DOIs that no other community has', async () => {
+	const { communityWithCopiedDois, copyingAdmin } = models;
+	updateDoiUrlsBestEffort.mockClear();
+	const agent = await login(copyingAdmin);
+	await agent
+		.delete(`/api/communities/${communityWithCopiedDois.id}`)
+		.set('Host', getHost(communityWithCopiedDois))
+		.send({ confirmationTitle: communityWithCopiedDois.title })
+		.expect(200);
+	expect(updateDoiUrlsBestEffort.mock.lastCall?.[0].map((u) => u.doi)).toEqual(['10.1234/own']);
 });

@@ -232,10 +232,12 @@ const Search2 = () => {
 	const { locationData, communityData } = usePageContext();
 	const isBasePubPub = locationData.isBasePubPub;
 
-	const [searchQuery, setSearchQuery] = useState<string>(locationData.query.q || '');
+	const { q } = locationData.query as { q?: unknown };
+	const initialQuery = typeof q === 'string' ? q : '';
+	const [searchQuery, setSearchQuery] = useState<string>(initialQuery);
 	const [results, setResults] = useState<any[]>([]);
 	const [total, setTotal] = useState(0);
-	const [isLoading, setIsLoading] = useState(!!locationData.query.q);
+	const [isLoading, setIsLoading] = useState(!!initialQuery);
 	const [page, setPage] = useState(
 		locationData.query.page ? Number(locationData.query.page) - 1 : 0,
 	);

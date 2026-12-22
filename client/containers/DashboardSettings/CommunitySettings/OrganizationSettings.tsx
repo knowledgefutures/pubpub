@@ -6,6 +6,7 @@ import { Button, Callout, HTMLSelect, InputGroup, Spinner } from '@blueprintjs/c
 
 import { apiFetch } from 'client/utils/apiFetch';
 import { SettingsSection } from 'components';
+import { accountPageUrl } from 'utils/canonicalUrls';
 
 type Props = {
 	communityData: Community;
@@ -28,7 +29,7 @@ type OrganizationData = {
 };
 
 const OrgLink = ({ org }: { org: OrgSummary }) => (
-	<a href={`/org/${org.slug}`} target="_blank" rel="noopener noreferrer">
+	<a href={accountPageUrl(`/org/${org.slug}`)} target="_blank" rel="noopener noreferrer">
 		{org.title}
 	</a>
 );
@@ -93,6 +94,8 @@ const OrganizationSettings = (props: Props) => {
 				<p>
 					This community belongs to <OrgLink org={org} />. Members of {org.title} get
 					their org level here, and its dashboard and analytics include this community.
+					{!canLeave &&
+						` Admins of ${org.title} can release it from the org's dashboard.`}
 				</p>
 			) : (
 				<p>This community doesn&rsquo;t belong to an organization.</p>

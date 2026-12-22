@@ -8,6 +8,7 @@ import { Button, type Intent, Spinner, Tag } from '@blueprintjs/core';
 
 import { apiFetch } from 'client/utils/apiFetch';
 import { formatDate } from 'utils/dates';
+import { safeHref } from 'utils/safeUrls';
 
 import './userSpamEntry.scss';
 
@@ -142,7 +143,7 @@ const UserSpamEntry = (props: Props) => {
 				<ul>
 					{list.map((file) => (
 						<li key={file}>
-							<a href={file} target="_blank" rel="noopener noreferrer">
+							<a href={safeHref(file)} target="_blank" rel="noopener noreferrer">
 								{file}
 							</a>
 						</li>

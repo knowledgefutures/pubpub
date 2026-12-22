@@ -107,8 +107,9 @@ export const baseNodes: { [key: string]: NodeSpec } = {
 			};
 		}),
 		toDOM: (node) => {
+			const level = Math.min(Math.max(Math.trunc(Number(node.attrs.level)) || 1, 1), 6);
 			return [
-				`h${node.attrs.level}`,
+				`h${level}`,
 				{
 					id: node.attrs.fixedId || node.attrs.id,
 					...(node.attrs.textAlign && { 'data-text-align': node.attrs.textAlign }),

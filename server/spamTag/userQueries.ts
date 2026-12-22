@@ -139,6 +139,11 @@ export const getSpamTagForUser = async (userId: string) => {
 	return u.spamTag ?? null;
 };
 
+export const isConfirmedSpamUser = async (userId: string) => {
+	const spamTag = await getSpamTagForUser(userId);
+	return spamTag?.status === 'confirmed-spam';
+};
+
 export const removeSpamTagFromUser = async (userId: string, skipKfAuthSync?: boolean) => {
 	const spamTag = await getSpamTagForUser(userId);
 	if (!spamTag) return;

@@ -114,4 +114,19 @@ describe('/api/customScripts', () => {
 	});
 });
 
+describe('POST /api/customScripts body', () => {
+	it.each([
+		{ type: ['js'], content },
+		{ type: 'html', content },
+		{ type: 'css', content: { nested: content } },
+	])('answers 400 to %j', async (body) => {
+		const { community, adminOfCommunity } = models;
+		const agent = await login(adminOfCommunity);
+		await agent
+			.post('/api/customScripts')
+			.send({ communityId: community.id, ...body })
+			.expect(400);
+	});
+});
+
 teardown(afterAll);

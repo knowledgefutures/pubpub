@@ -16,8 +16,8 @@ type Props = {
  * (e.g. a configured Underlay integration).
  */
 const SuperAdminTag = (props: Props) => {
-	const { loginData } = usePageContext();
-	if (!loginData.isSuperAdmin) {
+	const { scopeData } = usePageContext();
+	if (!scopeData.activePermissions.isSuperAdmin) {
 		return null;
 	}
 	return (

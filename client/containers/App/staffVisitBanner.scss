@@ -1,0 +1,18 @@
+.staff-visit-banner-component {
+	display: flex;
+	align-items: center;
+	background: #0d5985;
+	color: white;
+	padding: 8px 20px;
+	width: 100%;
+
+	> .text {
+		margin-left: 10px;
+		flex: 1;
+	}
+
+	.end-button {
+		margin-left: 16px;
+		flex-shrink: 0;
+	}
+}

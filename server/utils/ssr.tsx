@@ -2,6 +2,7 @@ import type { Attribution, Collection, InitialData } from 'types';
 
 import React from 'react';
 
+import * as Sentry from '@sentry/node';
 import * as ReactBeautifulDnD from 'react-beautiful-dnd';
 import ReactDOMServer from 'react-dom/server';
 
@@ -11,7 +12,13 @@ export const renderToNodeStream = (res, reactElement) => {
 	res.setHeader('content-type', 'text/html');
 	res.write('<!DOCTYPE html>');
 	ReactBeautifulDnD.resetServerContext();
-	return ReactDOMServer.renderToNodeStream(reactElement).pipe(res);
+	const stream = ReactDOMServer.renderToNodeStream(reactElement);
+	stream.on('error', (err) => {
+		console.error('Error rendering page', err);
+		Sentry.captureException(err);
+		res.destroy();
+	});
+	return stream.pipe(res);
 };
 
 type MetaProps = {

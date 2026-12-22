@@ -20,6 +20,7 @@ import {
 import { GridWrapper } from 'components';
 import Icon from 'components/Icon/Icon';
 import { usePageContext } from 'utils/hooks';
+import { safeHref } from 'utils/safeUrls';
 
 import './footer.scss';
 
@@ -211,7 +212,7 @@ const Footer = (props: Props) => {
 						</React.Fragment>
 					)}
 					{!isBasePubPub && communityData.footerImage && (
-						<a href={communityData.footerLogoLink || '/'}>
+						<a href={safeHref(communityData.footerLogoLink) || '/'}>
 							<img
 								src={communityData.footerImage}
 								className="footer-image"

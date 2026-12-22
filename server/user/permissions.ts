@@ -1,6 +1,7 @@
 import { Signup } from 'server/models';
+import { isTokenRequestBy } from 'server/requestLimits';
 
-import { isUserSuperAdmin } from './queries';
+import { canActAsSuperAdmin } from './queries';
 
 export const updatePermissions = [
 	'slug',
@@ -34,7 +35,7 @@ export const getPermissions = async ({
 	email: string;
 	hash: string | null;
 }): Promise<UserPermissions> => {
-	const isSuperAdmin = await isUserSuperAdmin({ userId });
+	const isSuperAdmin = await canActAsSuperAdmin({ userId });
 	const signUpData = await Signup.findOne({
 		where: { hash, email },
 		attributes: ['email', 'hash', 'completed'],
@@ -47,7 +48,8 @@ export const getPermissions = async ({
 		throw new Error('Account already created');
 	}
 
-	const isAuthenticated = submittedUserId === userId || isSuperAdmin;
+	const isAuthenticated =
+		(submittedUserId === userId || isSuperAdmin) && !(userId && isTokenRequestBy(userId));
 
 	return {
 		create: signUpData,

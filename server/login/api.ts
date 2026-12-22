@@ -15,8 +15,7 @@ import { getSpamTagForUser } from 'server/spamTag/userQueries';
 import { verifyCaptchaPayload } from 'server/utils/captcha';
 import { DisposableEmailError } from 'server/utils/disposableEmail';
 import { assert } from 'utils/assert';
-import { getHashedUserId } from 'utils/caching/getHashedUserId';
-import { isDuqDuq, isProd } from 'utils/environment';
+import { setCacheCookie } from 'utils/caching/cacheCookie';
 
 type SetPasswordData = { hash: string; salt: string };
 type Step1Result = [types.UserWithPrivateFields, null] | [null, types.UserWithPrivateFields];
@@ -54,13 +53,7 @@ async function establishPubPubSession(req: any, res: any, user: types.UserWithPr
 
 	const logIn = promisify(req.logIn.bind(req));
 	await logIn(user);
-	const hashedUserId = getHashedUserId(user);
-
-	res.cookie('pp-lic', `pp-li-${hashedUserId}`, {
-		...(isProd() && req.hostname.indexOf('pubpub.org') > -1 && { domain: '.pubpub.org' }),
-		...(isDuqDuq() && req.hostname.indexOf('pubpub.org') > -1 && { domain: '.duqduq.org' }),
-		maxAge: 30 * 24 * 60 * 60 * 1000,
-	});
+	setCacheCookie(req, res, user);
 }
 
 function mapEstablishError(err: Error): LoginResult | null {

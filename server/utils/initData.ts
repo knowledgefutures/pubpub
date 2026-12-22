@@ -5,14 +5,14 @@ import queryString from 'query-string';
 import { env } from 'server/env';
 import { getFeatureFlagsForUserAndCommunity } from 'server/featureFlag/queries';
 import { isUserMemberOfScope } from 'server/member/queries';
-import { UserNotification } from 'server/models';
-import { isUserSuperAdmin } from 'server/user/queries';
+import { canActAsSuperAdminInCommunity } from 'server/user/queries';
 import { getDismissedUserDismissables } from 'server/userDismissable/queries';
+import { getNotificationReadStates } from 'server/userNotification/queries';
 import { isAuthBypassPath, isCmsGated } from 'utils/cms';
 import { getAppCommit, isDuqDuq, isProd, isQubQub, shouldForceBasePubPub } from 'utils/environment';
 
 import { PubPubError } from './errors';
-import { getCommunity, getScope, sanitizeCommunity } from './queryHelpers';
+import { getCommunity, getScope, sanitizeCommunity, sanitizeScope } from './queryHelpers';
 import { stripAccessHashes } from './queryHelpers/stripAccessHashes';
 import { ARCHIVE_COMMUNITY_ID } from './systemEntities';
 
@@ -20,11 +20,7 @@ const getNotificationData = async (
 	userId: null | string,
 ): Promise<types.InitialNotificationsData> => {
 	if (userId) {
-		const userNotifications: Pick<types.UserNotification, 'id' | 'isRead'>[] =
-			await UserNotification.findAll({
-				where: { userId },
-				attributes: ['id', 'isRead'],
-			});
+		const userNotifications = await getNotificationReadStates(userId);
 		const hasUnreadNotifications = userNotifications.some((n) => !n.isRead);
 		return {
 			hasNotifications: userNotifications.length > 0,
@@ -65,6 +61,8 @@ export const getInitialData = async (
 		title: user.title,
 		gdprConsent: user.gdprConsent,
 		isSuperAdmin: user.isSuperAdmin,
+		isStaff: !!(user.id && req.isStaff),
+		isStaffVisit: !!(user.id && req.staffVisit),
 	};
 
 	/* Gather location data */
@@ -148,27 +146,35 @@ export const getInitialData = async (
 				userId: loginData.id,
 				scope: { communityId: communityData.id },
 			}),
-			isUserSuperAdmin({ userId: loginData.id }),
+			canActAsSuperAdminInCommunity({
+				userId: loginData.id,
+				communityId: communityData.id,
+			}),
 		]);
 		if (!isMemberOfCommunity && !isSuperadmin) {
 			throw new PubPubError.CommunityIsSpamError();
 		}
 	}
 
+	// A staff visit stays on the platform's own host.
 	if (
-		(communityData.domain &&
+		!loginData.isStaffVisit &&
+		((communityData.domain &&
 			whereQuery.subdomain &&
 			env.NODE_ENV === 'production' &&
 			isProd()) ||
-		(communityData.domain &&
-			communityData.domain === 'duqduqdomaintest.underlay.org' &&
-			whereQuery.subdomain &&
-			isDuqDuq())
+			(communityData.domain &&
+				communityData.domain === 'duqduqdomaintest.underlay.org' &&
+				whereQuery.subdomain &&
+				isDuqDuq()))
 	) {
 		throw new Error(`UseCustomDomain:${communityData.domain}`);
 	}
 	if (req.headers.localhost) {
 		communityData.domain = req.headers.localhost;
+	} else if (loginData.isStaffVisit) {
+		// Links stay on the host of the visit.
+		communityData.domain = null;
 	}
 
 	const [scopeData, featureFlags, initialNotificationsData, dismissedUserDismissables] =
@@ -227,7 +233,7 @@ export const getInitialData = async (
 		},
 		loginData,
 		locationData,
-		scopeData: { ...scopeData, elements: stripAccessHashes(scopeData.elements) },
+		scopeData: sanitizeScope(scopeData, cleanedCommunityData),
 		featureFlags,
 		initialNotificationsData,
 		dismissedUserDismissables,

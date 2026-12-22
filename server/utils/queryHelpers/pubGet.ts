@@ -81,7 +81,7 @@ export const getPubForRequest = async (options: GetPubForRequestOptions) => {
 
 	const pubData = await log(
 		'getPub',
-		getPub({ slug, communityId }, { ...pubGetOptions, communityId }),
+		getPub({ slug, communityId }, { ...pubGetOptions, communityId, getAccessHashes: true }),
 	);
 
 	const sanitized = await log(

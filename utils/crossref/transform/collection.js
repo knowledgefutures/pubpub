@@ -3,9 +3,16 @@ import { deserializeMetadata } from 'utils/collections/metadata';
 
 import transformAttributions from './attributions';
 
+const pickPlainValues = (metadata) =>
+	Object.fromEntries(
+		Object.entries(metadata ?? {}).filter(([, value]) =>
+			['string', 'number'].includes(typeof value),
+		),
+	);
+
 const transformMetadata = (metadata, collection) =>
 	deserializeMetadata({
-		metadata,
+		metadata: pickPlainValues(metadata),
 		kind: collection.kind,
 		fallback: (field) => {
 			const { type } = field;

@@ -4,7 +4,7 @@ import type { InitialData, PubGetOptions, PubsQuery, SanitizedPubData } from 'ty
 
 import { Op, QueryTypes } from 'sequelize';
 
-import { Pub } from 'server/models';
+import { CollectionPub, Pub } from 'server/models';
 import { knexInstance, sequelize } from 'server/sequelize';
 import { buildPubOptions, sanitizePub } from 'server/utils/queryHelpers';
 
@@ -67,8 +67,15 @@ const createInnerWhereClause = (query: PubsQuery) => {
 };
 
 const createJoins = (query: PubsQuery) => {
-	const { scopedCollectionId, term, hasReviews, submissionStatuses, ordering, relatedUserIds } =
-		query;
+	const {
+		scopedCollectionId,
+		term,
+		hasReviews,
+		submissionStatuses,
+		ordering,
+		relatedUserIds,
+		relatedMemberUserId,
+	} = query;
 	return (builder: Knex.QueryBuilder) => {
 		if (scopedCollectionId) {
 			builder.innerJoin(
@@ -103,14 +110,26 @@ const createJoins = (query: PubsQuery) => {
 			);
 		}
 		if (relatedUserIds) {
-			builder.leftOuterJoin('Members', 'Pubs.id', 'Members.pubId');
+			builder.leftOuterJoin('Members', {
+				'Members.pubId': 'Pubs.id',
+				...(relatedMemberUserId !== undefined && {
+					'Members.userId': knexInstance.raw('?::uuid', [relatedMemberUserId]),
+				}),
+			});
 		}
 	};
 };
 
 const createOuterWhereClause = (query: PubsQuery) => {
-	const { isReleased, hasReviews, collectionIds, excludeCollectionIds, term, relatedUserIds } =
-		query;
+	const {
+		isReleased,
+		hasReviews,
+		collectionIds,
+		excludeCollectionIds,
+		term,
+		relatedUserIds,
+		visibleToUserId,
+	} = query;
 	return (builder: Knex.QueryBuilder) => {
 		if (typeof isReleased === 'boolean') {
 			builder.where({ isReleased });
@@ -127,9 +146,22 @@ const createOuterWhereClause = (query: PubsQuery) => {
 		if (relatedUserIds) {
 			builder.whereRaw('?::uuid[] && "relatedUserIds"', [relatedUserIds]);
 		}
+		if (visibleToUserId !== undefined) {
+			builder.whereRaw(
+				`("isReleased" OR EXISTS (
+					SELECT FROM "Members"
+					WHERE "Members"."userId" = ?::uuid
+					AND (
+						"Members"."pubId" = "inner"."pubId"
+						OR "Members"."collectionId" = ANY("inner"."collectionIds")
+					)
+				))`,
+				[visibleToUserId],
+			);
+		}
 		if (term) {
 			builder.whereRaw(
-				'"title" ilike ? OR EXISTS (SELECT FROM unnest("authorNames") name WHERE name ilike ?)',
+				'("title" ilike ? OR EXISTS (SELECT FROM unnest("authorNames") name WHERE name ilike ?))',
 				[`%${term}%`, `%${term}%`],
 			);
 		}
@@ -209,20 +241,79 @@ export const queryPubIds = async (query: PubsQuery): Promise<string[]> => {
 	return results.map((r: any) => r.pubId);
 };
 
+const getCommunityPermissions = ({ activePermissions }: InitialData['scopeData']) => ({
+	...activePermissions,
+	canView: activePermissions.canViewCommunity,
+	canEdit: activePermissions.canEditCommunity,
+	canManage: activePermissions.canManageCommunity,
+	canAdmin: activePermissions.canAdminCommunity,
+	canViewDraft: false,
+	canEditDraft: false,
+});
+
+const isWithinScope = ({ elements }: InitialData['scopeData'], collectionId?: string | null) =>
+	!elements.activePub &&
+	(!elements.activeCollection || elements.activeCollection.id === collectionId);
+
+/** Whether the visitor has access to every pub in the community, or in one collection */
+export const canViewAllMembers = ({ scopeData }: InitialData, collectionId?: string | null) => {
+	const { canView, canViewCommunity } = scopeData.activePermissions;
+	return canViewCommunity || (canView && isWithinScope(scopeData, collectionId));
+};
+
+/** Whether the visitor can see every pub in the community, or in one collection */
+export const canViewAllPubs = (initialData: InitialData, collectionId?: string | null) => {
+	const { scopeData } = initialData;
+	return (
+		canViewAllMembers(initialData, collectionId) ||
+		(scopeData.activePermissions.canViewDraft && isWithinScope(scopeData, collectionId))
+	);
+};
+
+/** Rights on the active pub or collection don't extend to pubs outside it */
+export const getInitialDataForPubs = async (initialData: InitialData, pubIds: string[]) => {
+	const { scopeData } = initialData;
+	const { activePub, activeCollection } = scopeData.elements;
+	if (!activePub && !activeCollection) {
+		return () => initialData;
+	}
+	const pubIdsInScope = activePub
+		? [activePub.id]
+		: (
+				await CollectionPub.findAll({
+					where: { collectionId: activeCollection!.id, pubId: { [Op.in]: pubIds } },
+					attributes: ['pubId'],
+				})
+			).map((collectionPub) => collectionPub.pubId);
+	const outOfScopeData = {
+		...initialData,
+		scopeData: { ...scopeData, activePermissions: getCommunityPermissions(scopeData) },
+	};
+	return (pubId: string) => (pubIdsInScope.includes(pubId) ? initialData : outOfScopeData);
+};
+
 export const getPubsById = (pubIds: string[], options: PubGetOptions = {}) => {
 	const pubsPromise = Pub.findAll({
 		where: { id: { [Op.in]: pubIds } },
-		...buildPubOptions({ ...options, getMembers: true, getDraft: true }),
+		...buildPubOptions({
+			...options,
+			getMembers: true,
+			getDraft: true,
+			getAccessHashes: true,
+		}),
 	}).then((unsortedPubs) => sortPubsByListOfIds(unsortedPubs, pubIds));
 	return {
 		unsanitized: () => pubsPromise,
 		sanitize: async (initialData: InitialData) => {
-			const pubs = await pubsPromise;
+			const [pubs, getInitialDataForPub] = await Promise.all([
+				pubsPromise,
+				getInitialDataForPubs(initialData, pubIds),
+			]);
 			return pubs
 				.map((pub) =>
 					sanitizePub(
 						pub.toJSON(),
-						initialData,
+						getInitialDataForPub(pub.id),
 						pub.releases && pub.releases.length > 0 ? pub.releases.length : null,
 					),
 				)

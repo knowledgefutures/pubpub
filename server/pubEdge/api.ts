@@ -1,6 +1,7 @@
 import { initServer } from '@ts-rest/express';
 
 import { PubEdge } from 'server/models';
+import { canViewPub } from 'server/pub/permissions';
 import { ForbiddenError, NotFoundError } from 'server/utils/errors';
 import { stripAccessHashes } from 'server/utils/queryHelpers/stripAccessHashes';
 import { contract } from 'utils/api/contract';
@@ -10,10 +11,17 @@ import {
 	canApprovePubEdgeWithTargetPubId,
 	canCreatePubEdge,
 	canUpdateOrDestroyPubEdge,
+	canViewPubEdge,
 } from './permissions';
 import { createPubEdge, destroyPubEdge, getPubEdgeById, updatePubEdge } from './queries';
 
 const s = initServer();
+
+/** Leaves out the target pub when the user can't see it */
+const toVisibleEdge = async (edge: PubEdge, userId?: string | null) => {
+	const { targetPub, ...rest } = stripAccessHashes(edge);
+	return (await canViewPubEdge({ edge, userId })) ? { ...rest, targetPub } : rest;
+};
 
 export const pubEdgeServer = s.router(contract.pubEdge, {
 	get: async ({ req }) => {
@@ -21,7 +29,7 @@ export const pubEdgeServer = s.router(contract.pubEdge, {
 		const edge = await getPubEdgeById(edgeId);
 
 		if (edge) {
-			return { status: 200, body: stripAccessHashes(edge) };
+			return { status: 200, body: await toVisibleEdge(edge, req.user?.id) };
 		}
 
 		throw new NotFoundError();
@@ -33,7 +41,7 @@ export const pubEdgeServer = s.router(contract.pubEdge, {
 		const { pubId, pubIsParent, relationType, targetPubId, externalPublication } = body;
 		const userId = req.user.id;
 		const [canCreate, approvedByTarget] = await Promise.all([
-			canCreatePubEdge({ userId, pubId }),
+			canCreatePubEdge({ userId, pubId, targetPubId }),
 			canApprovePubEdgeWithTargetPubId({ targetPubId, userId }),
 		]);
 		if (canCreate) {
@@ -70,6 +78,9 @@ export const pubEdgeServer = s.router(contract.pubEdge, {
 				attributes: ['targetPubId'],
 			});
 			const isRetargeted = !!targetPubId && targetPubId !== existing?.targetPubId;
+			if (isRetargeted && !(await canViewPub({ userId, pubId: targetPubId }))) {
+				throw new ForbiddenError();
+			}
 			const edge = await updatePubEdge({
 				pubEdgeId,
 				rank,
@@ -84,7 +95,7 @@ export const pubEdgeServer = s.router(contract.pubEdge, {
 					}),
 				}),
 			});
-			return { status: 200, body: stripAccessHashes(edge) };
+			return { status: 200, body: await toVisibleEdge(edge, userId) };
 		}
 		throw new ForbiddenError();
 	},
@@ -100,7 +111,7 @@ export const pubEdgeServer = s.router(contract.pubEdge, {
 				pubEdgeId,
 				approvedByTarget,
 			});
-			return { status: 200, body: stripAccessHashes(edge) };
+			return { status: 200, body: await toVisibleEdge(edge, req.user.id) };
 		}
 		throw new ForbiddenError();
 	},

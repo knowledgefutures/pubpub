@@ -138,9 +138,12 @@ const getEnrichedPubData = async (options: EnrichedPubOptions) => {
 		};
 	};
 
-	const currentCollectionPub = pubData.collectionPubs.find((collectionPub) =>
-		collectionPub.collectionId.startsWith(initialData.locationData.query.readingCollection),
-	);
+	const { readingCollection } = initialData.locationData.query;
+	const currentCollectionPub =
+		readingCollection &&
+		pubData.collectionPubs.find((collectionPub) =>
+			collectionPub.collectionId.startsWith(readingCollection),
+		);
 
 	const [docInfo, edges, subscription, nextCollectionPub] = await Promise.all([
 		log('getDocInfo', getDocInfo()),
@@ -366,7 +369,7 @@ router.get(
 					initialData,
 					historyKey: hasHistoryKey ? historyKey : null,
 				}),
-				getMembers(initialData),
+				canView ? getMembers(initialData) : undefined,
 			]).then(([enrichedPubData, membersData]) => ({
 				...enrichedPubData,
 				membersData,

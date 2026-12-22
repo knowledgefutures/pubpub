@@ -2,10 +2,11 @@ import type { Integration, UserNotificationPreferences } from 'types';
 
 import React, { useState } from 'react';
 
-import { Menu, MenuItem } from '@blueprintjs/core';
+import { AnchorButton, Menu, MenuItem, NonIdealState } from '@blueprintjs/core';
 
 import { apiFetch } from 'client/utils/apiFetch';
 import { GridWrapper } from 'components';
+import { mainSiteUrl } from 'utils/canonicalUrls';
 import { usePageContext } from 'utils/hooks';
 
 import AUP from './AUP';
@@ -86,7 +87,7 @@ const Legal = (props: Props) => {
 								key="settings"
 								text="Privacy &amp; Account"
 								active={tab === 'settings'}
-								href="/legal/settings"
+								href={mainSiteUrl('/legal/settings')}
 							/>
 						</Menu>
 					</div>
@@ -94,6 +95,18 @@ const Legal = (props: Props) => {
 						{tab === 'terms' && <Terms hostname={locationData.hostname} />}
 						{tab === 'privacy' && <PrivacyPolicy />}
 						{tab === 'aup' && <AUP />}
+						{tab === 'settings' && !loginData.id && (
+							<NonIdealState
+								title="Log in to see your settings"
+								action={
+									<AnchorButton
+										intent="primary"
+										text="Login or Signup"
+										href="/login?redirect=/legal/settings"
+									/>
+								}
+							/>
+						)}
 						{tab === 'settings' && props.userNotificationPreferences && (
 							<PrivacySettings
 								isLoggedIn={!!loginData.id}

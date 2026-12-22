@@ -69,7 +69,7 @@ export const accountServer = s.router(contract.account, {
 
 		// Destroy the account first so logout only happens after successful deletion
 		await destroyUser(userId);
-		logout(req, res);
+		await logout(req, res);
 
 		return { status: 200, body: { success: true } };
 	},

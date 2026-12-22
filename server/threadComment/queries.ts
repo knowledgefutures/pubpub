@@ -1,6 +1,7 @@
 import type * as types from 'types';
 
 import { Commenter, includeUserModel, ThreadComment } from 'server/models';
+import { assertDocRenders } from 'server/utils/assertDocRenders';
 import { expect } from 'utils/assert';
 
 import { createCommenter } from '../commenter/queries';
@@ -33,6 +34,7 @@ export type CreateThreadCommentOptions = {
 
 export const createThreadComment = async (options: CreateThreadCommentOptions) => {
 	const { text, content, userId, commenterName, threadId } = options;
+	assertDocRenders(content);
 
 	const newCommenter = commenterName && (await createCommenter({ name: commenterName }));
 	const userIdOrCommenterId = newCommenter ? { commenterId: newCommenter.id } : { userId };
@@ -47,16 +49,17 @@ export const createThreadComment = async (options: CreateThreadCommentOptions) =
 	return findThreadCommentWithUser(threadComment.id);
 };
 
-export const updateThreadComment = (inputValues, updatePermissions) => {
+export const updateThreadComment = async (inputValues, updatePermissions) => {
 	// Filter to only allow certain fields to be updated
-	const filteredValues = {};
+	const filteredValues: { [key: string]: any } = {};
 	Object.keys(inputValues).forEach((key) => {
 		if (updatePermissions.includes(key)) {
 			filteredValues[key] = inputValues[key];
 		}
 	});
+	assertDocRenders(filteredValues.content);
 	return ThreadComment.update(filteredValues, {
-		where: { id: inputValues.threadCommentId },
+		where: { id: inputValues.threadCommentId, threadId: inputValues.threadId },
 	}).then(() => {
 		return {
 			...filteredValues,

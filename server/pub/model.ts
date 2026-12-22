@@ -22,6 +22,8 @@ import {
 	Unique,
 } from 'sequelize-typescript';
 
+import { accessHashes } from 'server/utils/accessHashes';
+
 import {
 	CollectionPub,
 	Community,
@@ -38,7 +40,7 @@ import {
 	Submission,
 } from '../models';
 
-@DefaultScope(() => ({ attributes: { exclude: ['searchVector'] } }))
+@DefaultScope(() => ({ attributes: { exclude: ['searchVector', ...accessHashes] } }))
 @Table({
 	indexes: [
 		{

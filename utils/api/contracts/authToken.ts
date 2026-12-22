@@ -34,7 +34,7 @@ export const authTokenRouter = {
 		method: 'POST',
 		summary: 'Create a new authentication token',
 		description:
-			'Create a new authentication token. Only accessible to admins. Tokens are scoped to a specific community and user.',
+			'Create a new authentication token. Only accessible to admins. Tokens are scoped to a specific community and user: they cannot be used on other communities, on account routes, or to create tokens.',
 		body: z.object({
 			communityId: z.string().uuid().openapi({
 				description: 'The ID of the community to which the token will be scoped',

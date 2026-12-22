@@ -36,7 +36,9 @@ const MAX_DAILY_EXPORTS = 2;
 
 const ExportDataSection = (props: Props) => {
 	const {
-		loginData: { isSuperAdmin },
+		scopeData: {
+			activePermissions: { isSuperAdmin },
+		},
 	} = usePageContext();
 
 	const alreadyDoneExports = props.settingsData.archives?.filter(

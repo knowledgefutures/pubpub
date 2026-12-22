@@ -6,9 +6,11 @@ import styled from 'styled-components';
 
 import { formatDate } from 'utils/dates';
 import { getResizedUrl } from 'utils/images';
+import { isColor } from 'utils/isColor';
 
 import { Section } from './Section';
 import { BaseTableStyle } from './shared';
+import { truncateTitle } from './truncateTitle';
 
 type Props = {
 	date: Date;
@@ -49,25 +51,20 @@ const EmailTitleCellStyle = styled.td`
 `;
 
 export const CommunityHeader = (props: Props) => {
-	const {
-		community: {
-			hideHeaderLogo = false,
-			headerLogo = '',
-			accentColorDark = 'black',
-			accentColorLight = 'white',
-		},
-	} = props;
+	const { hideHeaderLogo, headerLogo, headerColorType, title, ...colors } = props.community;
+	const accentColorDark = isColor(colors.accentColorDark) ? colors.accentColorDark : 'black';
+	const accentColorLight = isColor(colors.accentColorLight) ? colors.accentColorLight : 'white';
 	const logo = hideHeaderLogo ? '' : getResizedUrl(headerLogo, 'inside', undefined, 50);
 	const showCommunityTitle = hideHeaderLogo || !logo;
 
-	const backgroundColor = props.community.heroBackgroundColor
-		? props.community.heroBackgroundColor
-		: props.community.headerColorType === 'light'
+	const backgroundColor = isColor(colors.heroBackgroundColor)
+		? colors.heroBackgroundColor
+		: headerColorType === 'light'
 			? accentColorLight
 			: accentColorDark;
-	const headerColor = props.community.heroTextColor
-		? props.community.heroTextColor
-		: props.community.headerColorType === 'light'
+	const headerColor = isColor(colors.heroTextColor)
+		? colors.heroTextColor
+		: headerColorType === 'light'
 			? accentColorDark
 			: accentColorLight;
 
@@ -79,7 +76,7 @@ export const CommunityHeader = (props: Props) => {
 					<SpanStyle>{formatDate(props.date)}</SpanStyle>
 				</EmailTitleCellStyle>
 				{showCommunityTitle && (
-					<CommunityTitleCellStyle>{props.community.title}</CommunityTitleCellStyle>
+					<CommunityTitleCellStyle>{truncateTitle(title)}</CommunityTitleCellStyle>
 				)}
 			</TableStyle>
 		</Section>

@@ -107,6 +107,9 @@
 		min-width: 0;
 		margin-bottom: 1em;
 	}
+	.editor.read-only {
+		contain: paint;
+	}
 	.preview-text {
 		white-space: nowrap;
 		overflow: hidden;

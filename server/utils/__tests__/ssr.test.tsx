@@ -2,12 +2,13 @@ import React from 'react';
 
 import Enzyme, { shallow } from 'enzyme';
 import Adapter from 'enzyme-adapter-react-16';
+import { PassThrough } from 'stream';
 import { vi } from 'vitest';
 
 import { attributionsData, pubData } from 'utils/storybook/data';
 import dataInitial from 'utils/storybook/data/dataInitial';
 
-import { generateMetaComponents } from '../ssr';
+import { generateMetaComponents, renderToNodeStream } from '../ssr';
 
 Enzyme.configure({ adapter: new Adapter() });
 const defaultProps = {
@@ -20,6 +21,33 @@ const MetaComponents = (props) => <React.Fragment>{generateMetaComponents(props)
 
 beforeEach(() => {
 	vi.resetModules();
+});
+
+describe('renderToNodeStream', () => {
+	const createResponse = () => Object.assign(new PassThrough(), { setHeader: vi.fn() });
+
+	it('writes the page', async () => {
+		const res = createResponse();
+		renderToNodeStream(res, <p>Hello</p>);
+		const chunks: Buffer[] = [];
+		for await (const chunk of res) {
+			chunks.push(chunk);
+		}
+		expect(Buffer.concat(chunks).toString()).toContain('Hello</p>');
+	});
+
+	it('closes the response when a component throws', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const Broken = () => {
+			throw new Error('Broken');
+		};
+		const res = createResponse();
+		res.resume();
+		const closed = new Promise((resolve) => res.on('close', resolve));
+		renderToNodeStream(res, <Broken />);
+		await closed;
+		expect(res.destroyed).toBe(true);
+	});
 });
 
 describe('generateMetaComponents', () => {

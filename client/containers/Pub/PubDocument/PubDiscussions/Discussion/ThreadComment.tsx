@@ -43,7 +43,7 @@ const ThreadComment = (props: Props) => {
 		isPreview = false,
 	} = props;
 	const { loginData, communityData, locationData, scopeData } = usePageContext();
-	const { isSuperAdmin, canAdminCommunity } = scopeData.activePermissions;
+	const { canAdminCommunity } = scopeData.activePermissions;
 	const [isEditing, setIsEditing] = useState(false);
 	const [isBanDialogOpen, setIsBanDialogOpen] = useState(false);
 	const [changeObject, setChangeObject] = useState<null | EditorChangeObject>(null);
@@ -301,11 +301,12 @@ const ThreadComment = (props: Props) => {
 								Unban
 							</Button>
 						)}
-						{!isPreview && isSuperAdmin && threadCommentData.userId && (
+						{!isPreview && loginData.isStaff && threadCommentData.author && (
 							<SpamStatusMenu
-								userId={threadCommentData.userId}
+								userId={threadCommentData.author.id}
+								userSlug={threadCommentData.author.slug}
 								onStatusChanged={handleSpamStatusChanged}
-								currentStatus={threadCommentData.author?.spamTag?.status}
+								currentStatus={threadCommentData.author.spamTag?.status}
 							/>
 						)}
 					</span>

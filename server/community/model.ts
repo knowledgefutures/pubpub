@@ -27,6 +27,8 @@ import {
 	Unique,
 } from 'sequelize-typescript';
 
+import { accessHashes } from 'server/utils/accessHashes';
+
 import { CommunityTemplate } from '../communityTemplate/model';
 import {
 	Collection,
@@ -40,7 +42,7 @@ import {
 } from '../models';
 import { Org } from '../org/model';
 
-@DefaultScope(() => ({ attributes: { exclude: ['searchVector'] } }))
+@DefaultScope(() => ({ attributes: { exclude: ['searchVector', ...accessHashes] } }))
 @Table
 // GIN index on searchVector is created in searchTriggers.ts
 // after the column is added via ALTER TABLE.

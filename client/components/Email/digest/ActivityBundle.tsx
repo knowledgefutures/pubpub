@@ -8,12 +8,8 @@ import styled from 'styled-components';
 
 import { Icon } from 'components';
 
+import { truncateTitle } from '../truncateTitle';
 import { ActivityBundleRow } from './ActivityBundleRow';
-
-const MAX_TITLE_CHARS = 65;
-
-const truncate = (str: string) =>
-	str.length > MAX_TITLE_CHARS ? str.substr(0, MAX_TITLE_CHARS - 1) + '…' : str;
 
 type StyleProps = {
 	accentColorDark?: string;
@@ -53,7 +49,7 @@ export const ActivityBundle = (props: Props) => {
 	const {
 		groupedItems: { icon, items, title, url },
 	} = props;
-	const truncatedTitle = truncate(title);
+	const truncatedTitle = truncateTitle(title);
 	return (
 		<ListItemStyle>
 			{props.isWithTitle && (

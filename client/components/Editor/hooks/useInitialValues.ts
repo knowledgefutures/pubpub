@@ -9,7 +9,7 @@ import { useRef } from 'react';
 
 import { addTemporaryIdsToDoc } from '@pubpub/prosemirror-reactive';
 
-import { buildSchema, renderStatic } from '../utils';
+import { buildSchema, getEmptyDoc, renderStatic } from '../utils';
 
 type InitialValues = {
 	initialDocNode: Node;
@@ -45,7 +45,18 @@ export const useInitialValues = (options: InitialValuesOptions) => {
 	const initialValuesRef = useRef<null | InitialValues>(null);
 
 	if (initialValuesRef.current === null) {
-		initialValuesRef.current = getInitialOptions(options);
+		try {
+			initialValuesRef.current = getInitialOptions(options);
+		} catch (err) {
+			if (!options.isReadOnly) {
+				throw err;
+			}
+			console.error('Showing an empty document', err);
+			initialValuesRef.current = getInitialOptions({
+				...options,
+				initialContent: getEmptyDoc(),
+			});
+		}
 	}
 
 	return initialValuesRef.current!;

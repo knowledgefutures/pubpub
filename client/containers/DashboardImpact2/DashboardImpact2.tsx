@@ -15,6 +15,7 @@ import {
 import { DashboardFrame } from 'components';
 import { getDashUrl } from 'utils/dashboard';
 import { usePageContext } from 'utils/hooks';
+import { safeSitePath } from 'utils/safeUrls';
 
 import './dashboardImpact2.scss';
 
@@ -462,7 +463,11 @@ const DashboardImpact2 = () => {
 										render: (v: string) => {
 											const title = pathTitle(v, data.pathTitles);
 											return (
-												<a href={v} title={v} className="path-cell">
+												<a
+													href={safeSitePath(v)}
+													title={v}
+													className="path-cell"
+												>
 													{title ? (
 														<>
 															<span className="path-title">

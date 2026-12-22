@@ -209,12 +209,12 @@ describe('applyTemplate', () => {
 
 describe('/api/communityTemplates', () => {
 	it('allows superadmins to create templates', async () => {
-		const { superAdmin, sourceCommunity } = models;
+		const { superAdmin } = models;
 		const agent = await login(superAdmin);
 		const slug = `crud-test-${uuid.v4().slice(0, 8)}`;
 		const { body } = await agent
 			.post('/api/communityTemplates')
-			.set('Host', getHost(sourceCommunity))
+			.set('Host', 'www.pubpub.org')
 			.send({ slug, title: 'CRUD Test Template' })
 			.expect(201);
 		expect(body.slug).toBe(slug);
@@ -233,9 +233,9 @@ describe('/api/communityTemplates', () => {
 	});
 
 	it('allows superadmins to read, update, and delete templates', async () => {
-		const { superAdmin, sourceCommunity } = models;
+		const { superAdmin } = models;
 		const agent = await login(superAdmin);
-		const host = getHost(sourceCommunity);
+		const host = 'www.pubpub.org';
 		const slug = `rw-test-${uuid.v4().slice(0, 8)}`;
 
 		// Create
@@ -271,9 +271,9 @@ describe('/api/communityTemplates', () => {
 	});
 
 	it('rejects duplicate slugs', async () => {
-		const { superAdmin, sourceCommunity } = models;
+		const { superAdmin } = models;
 		const agent = await login(superAdmin);
-		const host = getHost(sourceCommunity);
+		const host = 'www.pubpub.org';
 		const slug = `dupe-test-${uuid.v4().slice(0, 8)}`;
 
 		await agent
@@ -289,9 +289,9 @@ describe('/api/communityTemplates', () => {
 	});
 
 	it('forbids non-superadmins from updating templates they do not own via an org', async () => {
-		const { superAdmin, regularUser, sourceCommunity } = models;
+		const { superAdmin, regularUser } = models;
 		const adminAgent = await login(superAdmin);
-		const host = getHost(sourceCommunity);
+		const host = 'www.pubpub.org';
 		const slug = `auth-test-${uuid.v4().slice(0, 8)}`;
 
 		const { body: tpl } = await adminAgent
@@ -373,9 +373,9 @@ describe('createTemplateFromCommunity', () => {
 
 describe('POST /api/communities with templateId', () => {
 	it('applies an org template during community creation', async () => {
-		const { superAdmin, sourceCommunity } = models;
+		const { superAdmin } = models;
 		const agent = await login(superAdmin);
-		const host = getHost(sourceCommunity);
+		const host = 'www.pubpub.org';
 
 		// Create a template owned by the org
 		const tplSlug = `org-create-${uuid.v4().slice(0, 8)}`;
@@ -425,9 +425,9 @@ describe('POST /api/communities with templateId', () => {
 	});
 
 	it('rejects an inactive template', async () => {
-		const { superAdmin, sourceCommunity } = models;
+		const { superAdmin } = models;
 		const agent = await login(superAdmin);
-		const host = getHost(sourceCommunity);
+		const host = 'www.pubpub.org';
 
 		const template = await createTestTemplate({
 			isActive: false,
@@ -457,9 +457,9 @@ describe('POST /api/communities with templateId', () => {
 	});
 
 	it('rejects a template belonging to a different org', async () => {
-		const { superAdmin, sourceCommunity } = models;
+		const { superAdmin } = models;
 		const agent = await login(superAdmin);
-		const host = getHost(sourceCommunity);
+		const host = 'www.pubpub.org';
 
 		// Create template under a different org
 		const template = await createTestTemplate({

@@ -1,12 +1,15 @@
-import { execSync } from 'child_process';
 import cron from 'node-cron';
+
+import { runCommand } from './utils/runJob';
 
 const log = (msg: string) => console.log(`[cron] ${new Date().toISOString()} ${msg}`);
 
-function run(name: string, script: string) {
+const hour = 60 * 60 * 1000;
+
+async function run(name: string, script: string, timeoutMs = 6 * hour) {
 	log(`Starting: ${name}`);
 	try {
-		execSync(`pnpm run ${script}`, { stdio: 'inherit' });
+		await runCommand(`pnpm run ${script}`, { timeoutMs });
 		log(`Completed: ${name}`);
 	} catch (err) {
 		const error = err as Error;
@@ -26,13 +29,21 @@ if (process.env.PUBPUB_PRODUCTION === 'true') {
 		timezone: 'UTC',
 	}); // Every 6 hours
 
-	cron.schedule('0 13 * * *', () => run('Email Digest', 'tools-prod emailActivityDigest'), {
-		timezone: 'UTC',
-	});
+	cron.schedule(
+		'0 13 * * *',
+		() => run('Email Digest', 'tools-prod emailActivityDigest', 2 * hour),
+		{
+			timezone: 'UTC',
+		},
+	);
 
-	cron.schedule('0 5 * * 6', () => run('Cold Storage', 'tools-prod coldStorage --execute'), {
-		timezone: 'UTC',
-	}); // Weekly on Saturday at 5 AM UTC (day before cleanup)
+	cron.schedule(
+		'0 5 * * 6',
+		() => run('Cold Storage', 'tools-prod coldStorage --execute', 24 * hour),
+		{
+			timezone: 'UTC',
+		},
+	); // Weekly on Saturday at 5 AM UTC (day before cleanup)
 
 	cron.schedule('0 6 * * *', () => run('Push to Underlay', 'tools-prod pushToUnderlay'), {
 		timezone: 'UTC',
@@ -64,13 +75,13 @@ if (process.env.PUBPUB_PRODUCTION === 'true') {
 		{ timezone: 'UTC' },
 	); // Daily at 3:30 AM UTC (before spam scan)
 
-	cron.schedule('0 7 1 */6 *', () => run('S3 Cleanup', 'tools-prod s3Cleanup --tag'), {
+	cron.schedule('0 7 1 */6 *', () => run('S3 Cleanup', 'tools-prod s3Cleanup --tag', 24 * hour), {
 		timezone: 'UTC',
 	}); // Every 6 months (1st of Jan & Jul) at 7 AM UTC
 
 	cron.schedule(
 		'0 4 * * *',
-		() => {
+		async () => {
 			const dateStamp = new Date().toISOString().slice(0, 10);
 			const commentsPath = `/tmp/spam-scan-comments-${dateStamp}.json`;
 			const accountsPath = `/tmp/spam-scan-accounts-${dateStamp}.json`;
@@ -78,34 +89,37 @@ if (process.env.PUBPUB_PRODUCTION === 'true') {
 
 			// primary: scan users who commented in the last 72h (catches active
 			// spammers regardless of account age)
-			run(
+			await run(
 				'Spam Scan (analyze recent commenters)',
 				`tools-prod scanSpamUsers --analyze --mode recent-comments --since 72h --skip-profile-signals --output ${commentsPath} --min-score 6`,
 			);
 
-			run(
+			await run(
 				'Spam Scan (execute recent commenters)',
 				`tools-prod scanSpamUsers --execute --input ${commentsPath} --ban --min-score 6`,
 			);
 
 			// secondary: scan newly created accounts (catches seo-only accounts
 			// that haven't commented yet). skip users already caught above.
-			run(
+			await run(
 				'Spam Scan (analyze new accounts)',
 				`tools-prod scanSpamUsers --analyze --since 72h --output ${accountsPath} --input ${commentsPath} --min-score 8`,
 			);
 
-			run(
+			await run(
 				'Spam Scan (execute new accounts)',
 				`tools-prod scanSpamUsers --execute --input ${accountsPath} --ban --min-score 8`,
 			);
 
 			// merge the two results into a single file using jq
-			run(
+			await run(
 				'Spam Scan (merge results)',
 				`jq -s '[.[]]' ${commentsPath} ${accountsPath} > ${outputPath}`,
 			);
-			run('Spam Scan (report)', `tools-prod scanSpamUsers --report --input ${outputPath}`);
+			await run(
+				'Spam Scan (report)',
+				`tools-prod scanSpamUsers --report --input ${outputPath}`,
+			);
 		},
 		{ timezone: 'UTC' },
 	); // Daily at 4 AM UTC

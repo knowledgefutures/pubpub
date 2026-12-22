@@ -1,8 +1,9 @@
-import type { ActivityFilter, ActivityItemKind, ScopeId } from 'types';
+import type { ActivityFilter, ActivityItemKind } from 'types';
 
 import { Router } from 'express';
+import { z } from 'zod';
 
-import { ForbiddenError } from 'server/utils/errors';
+import { BadRequestError, ForbiddenError } from 'server/utils/errors';
 import { getScope } from 'server/utils/queryHelpers';
 import { wrap } from 'server/wrap';
 
@@ -12,12 +13,22 @@ export const router = Router();
 
 const moderationKinds: ActivityItemKind[] = ['community-ban-created', 'community-ban-retracted'];
 
+const scopeSchema = z.object({
+	communityId: z.string().uuid(),
+	collectionId: z.string().uuid().nullish(),
+	pubId: z.string().uuid().nullish(),
+});
+
 const unwrapRequest = (req) => {
 	const { body, user } = req;
-	const { scope, offset, filters, limit } = body;
+	const { offset, filters, limit } = body;
+	const parsedScope = scopeSchema.safeParse(body.scope);
+	if (!parsedScope.success) {
+		throw new BadRequestError(parsedScope.error);
+	}
 	return {
 		filters: filters as ActivityFilter[],
-		scope: scope as ScopeId,
+		requestedScope: parsedScope.data,
 		userId: user?.id ?? null,
 		offset: parseInt(offset, 10),
 		limit: parseInt(limit, 10),
@@ -27,10 +38,11 @@ const unwrapRequest = (req) => {
 export const activityItemRouter = Router().post(
 	'/api/activityItems',
 	wrap(async (req, res) => {
-		const { scope, offset, limit, userId, filters } = unwrapRequest(req);
+		const { requestedScope, offset, limit, userId, filters } = unwrapRequest(req);
 		const {
+			scope,
 			activePermissions: { canView, canAdminCommunity },
-		} = await getScope({ loginId: userId, ...scope });
+		} = await getScope({ ...requestedScope, loginId: userId });
 
 		if (!canView) {
 			throw new ForbiddenError();

@@ -52,15 +52,18 @@ it('allows superadmins to create/modify/delete LandingPageFeatures', async () =>
 	const agent = await login(superadmin);
 	const { body: l2 } = await agent
 		.post('/api/landingPageFeatures')
+		.set('Host', 'www.pubpub.org')
 		.send({ proposal: p2.slug, proposalKind: 'pub', rank: '0' })
 		.expect(201);
 	expect(l2.pubId).toEqual(p2.id);
 	await agent
 		.put('/api/landingPageFeatures')
+		.set('Host', 'www.pubpub.org')
 		.send({ landingPageFeature: { id: l2.id, rank: 'zzz' } })
 		.expect(200);
 	await agent
 		.delete('/api/landingPageFeatures')
+		.set('Host', 'www.pubpub.org')
 		.send({ landingPageFeature: { id: l2.id } })
 		.expect(200);
 	expect(await LandingPageFeature.count({ where: { id: l2.id } })).toEqual(0);
@@ -71,6 +74,7 @@ it('will not create LandingPageFeatures for unreleased Pubs', async () => {
 	const agent = await login(superadmin);
 	await agent
 		.post('/api/landingPageFeatures')
+		.set('Host', 'www.pubpub.org')
 		.send({ proposal: p3.slug, proposalKind: 'pub' })
 		.expect(404);
 });

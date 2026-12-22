@@ -1,3 +1,5 @@
+import { filterVisibleMembers } from './util';
+
 export default (communityData, locationData, loginData, scopeData) => {
 	const cleanedData = { ...communityData };
 	const { canManageCommunity, canViewCommunity } = scopeData.activePermissions;
@@ -13,15 +15,11 @@ export default (communityData, locationData, loginData, scopeData) => {
 			});
 			return canViewCommunity || item.isPublic || hasCollectionMemberAccess;
 		})
-		.map((collection) => {
-			if (!collection.pageId) {
-				return collection;
-			}
-			return {
-				...collection,
-				page: availablePages[collection.pageId],
-			};
-		});
+		.map((collection) => ({
+			...collection,
+			members: filterVisibleMembers(collection.members, canViewCommunity, loginData.id),
+			...(collection.pageId && { page: availablePages[collection.pageId] }),
+		}));
 
 	cleanedData.pages = cleanedData.pages.filter((item) => {
 		const pageCollection = cleanedData.collections.find(
@@ -38,7 +36,7 @@ export default (communityData, locationData, loginData, scopeData) => {
 			!canManageCommunity &&
 			!hasPageCollectionManageAccess &&
 			!item.isPublic &&
-			locationData.query.access !== item.viewHash
+			(!item.viewHash || locationData.query.access !== item.viewHash)
 		) {
 			return false;
 		}

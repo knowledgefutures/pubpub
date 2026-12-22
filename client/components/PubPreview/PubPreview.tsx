@@ -11,6 +11,7 @@ import { usePageContext } from 'utils/hooks';
 import { getResizedUrl } from 'utils/images';
 import { isPubPublic } from 'utils/pub/permissions';
 import { getPubPublishedDateString } from 'utils/pub/pubDates';
+import { sanitizeTitleHtml } from 'utils/sanitizeHtml';
 
 import ContributorAvatars from '../ContributorAvatars/ContributorAvatars';
 import ExpandButton from './ExpandButton';
@@ -166,8 +167,9 @@ const PubPreview = (props: Props) => {
 							{featureFlags.htmlPubHeaderValues ? (
 								<span
 									dangerouslySetInnerHTML={{
-										__html:
-											pubData.htmlDescription ?? pubData.description ?? '',
+										__html: sanitizeTitleHtml(
+											pubData.htmlDescription ?? pubData.description,
+										),
 									}}
 								/>
 							) : (

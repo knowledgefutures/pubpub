@@ -8,6 +8,7 @@ import classNames from 'classnames';
 import { GlobalControls, GridWrapper } from 'components';
 import { usePageContext } from 'utils/hooks';
 import { getResizedUrl } from 'utils/images';
+import { safeHref } from 'utils/safeUrls';
 
 import './header.scss';
 
@@ -181,7 +182,7 @@ const Header = (props: Props) => {
 										intent={Intent.PRIMARY}
 										large={true}
 										text={heroPrimaryButton.title}
-										href={heroPrimaryButton.url}
+										href={safeHref(heroPrimaryButton.url)}
 									/>
 								)}
 								{heroSecondaryButton.title && (
@@ -189,7 +190,7 @@ const Header = (props: Props) => {
 										large={true}
 										minimal={true}
 										text={heroSecondaryButton.title}
-										href={heroSecondaryButton.url}
+										href={safeHref(heroSecondaryButton.url)}
 									/>
 								)}
 							</div>

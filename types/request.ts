@@ -23,6 +23,9 @@ export type LoginData = {
 	title?: string;
 	gdprConsent?: boolean | null;
 	isSuperAdmin: boolean;
+	/** The account is a superadmin's, whatever its rights here. For display only. */
+	isStaff?: boolean;
+	isStaffVisit?: boolean;
 	integrations?: Integration[];
 };
 

@@ -2,14 +2,12 @@ import type { EditorView } from 'prosemirror-view';
 
 import { Classes } from '@blueprintjs/core';
 import { createPopper } from '@popperjs/core';
-import linkifyHtml from 'linkify-html';
 import { DOMSerializer, type Node } from 'prosemirror-model';
 
 import { rectContainsPoint, rectUnion } from 'utils/geom';
+import { renderNoteHtml } from 'utils/noteHtml';
 
 import './notePopover.scss';
-
-const normalizePopoverString = (string: string) => string.split('\n').join('');
 
 class NotePopover {
 	dom: HTMLElement;
@@ -47,14 +45,12 @@ class NotePopover {
 		this.teardownTooltip();
 		const { citation, [this.unstructuredAttrKey]: unstructuredValue } = this.node.attrs;
 		const tooltip = document.createElement('div');
-		const linkedStructured = linkifyHtml(citation.html);
-		const linkedUnstructured = linkifyHtml(unstructuredValue);
 		tooltip.setAttribute('id', this.notePopoverId);
 		tooltip.setAttribute('role', 'tooltip');
 		tooltip.classList.add('note-popover-component', Classes.ELEVATION_2);
 		tooltip.innerHTML = `
-            ${citation ? normalizePopoverString(linkedStructured) : ''}
-            ${unstructuredValue ? normalizePopoverString(linkedUnstructured) : ''}
+            ${citation ? renderNoteHtml(citation.html) : ''}
+            ${renderNoteHtml(unstructuredValue)}
         `;
 		document.body.appendChild(tooltip);
 		document.addEventListener('mousemove', this.handleMouseMove);

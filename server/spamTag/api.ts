@@ -5,9 +5,11 @@ import { Router } from 'express';
 import { notifyBannersOfCommunityBanResolution } from 'server/communityBan/queries';
 import { Community, Member, SpamTag, User } from 'server/models';
 import { isInheritedCommunityAdmin } from 'server/orgMember/queries';
-import { isUserSuperAdmin } from 'server/user/queries';
+import { canSessionUseCommunity } from 'server/requestLimits';
+import { isSuperAdminAccount } from 'server/user/queries';
 import { sendEmail } from 'server/utils/email/transport';
 import { ForbiddenError } from 'server/utils/errors';
+import { mrkdwn } from 'server/utils/mrkdwn';
 import { postToSlack } from 'server/utils/slack';
 import { wrap } from 'server/wrap';
 import { expect } from 'utils/assert';
@@ -50,6 +52,9 @@ router.post(
 		const { communityId, message } = req.body;
 		if (!communityId || typeof communityId !== 'string') {
 			return res.status(400).send({ error: 'communityId required' });
+		}
+		if (!(await canSessionUseCommunity(userId, communityId))) {
+			throw new ForbiddenError();
 		}
 
 		// Verify user is an admin of this community, directly or through its org
@@ -111,17 +116,21 @@ router.post(
 
 		postToSlack({
 			icon_emoji: ':clipboard:',
-			text: `Approval requested for ${community.title}`,
+			text: mrkdwn`Approval requested for ${community.title}`,
 			attachments: [
 				{
-					fallback: `Approval requested: ${community.title} by ${requesterName}`,
+					fallback: mrkdwn`Approval requested: ${community.title} by ${requesterName}`,
 					color: '#2196f3',
 					blocks: [
 						{
 							type: 'section',
 							text: {
 								type: 'mrkdwn',
-								text: `*<${communityUrl}|${community.title}>* — approval requested by ${requesterName}${trimmedMessage ? `\n> ${trimmedMessage.slice(0, 300)}` : ''}`,
+								text:
+									mrkdwn`*<${communityUrl}|${community.title}>* — approval requested by ${requesterName}` +
+									(trimmedMessage
+										? mrkdwn`\n> ${trimmedMessage.slice(0, 300)}`
+										: ''),
 							},
 						},
 						{
@@ -158,7 +167,7 @@ router.put(
 		}
 
 		if (status === 'confirmed-spam') {
-			const targetIsSuperAdmin = await isUserSuperAdmin({ userId });
+			const targetIsSuperAdmin = await isSuperAdminAccount({ userId });
 			if (targetIsSuperAdmin) {
 				return res
 					.status(403)
@@ -214,24 +223,27 @@ router.put(
 	}),
 );
 
-router.post('/api/spamTags/queryCommunitiesForSpam', async (req, res) => {
-	const { offset, limit, searchTerm, status, ordering, approvalRequested } = req.body;
-	const canQuery = await canManipulateSpamTags({
-		userId: expect(req.user).id,
-	});
-	if (!canQuery) {
-		throw new ForbiddenError();
-	}
-	const { communities, totalCount } = await queryCommunitiesForSpamManagement({
-		offset: offset && parseInt(offset, 10),
-		limit: limit && parseInt(limit, 10),
-		ordering,
-		searchTerm,
-		status,
-		approvalRequested: approvalRequested === true ? true : undefined,
-	});
-	return res.status(200).send({ communities, totalCount });
-});
+router.post(
+	'/api/spamTags/queryCommunitiesForSpam',
+	wrap(async (req, res) => {
+		const { offset, limit, searchTerm, status, ordering, approvalRequested } = req.body;
+		const canQuery = await canManipulateSpamTags({
+			userId: expect(req.user).id,
+		});
+		if (!canQuery) {
+			throw new ForbiddenError();
+		}
+		const { communities, totalCount } = await queryCommunitiesForSpamManagement({
+			offset: offset && parseInt(offset, 10),
+			limit: limit && parseInt(limit, 10),
+			ordering,
+			searchTerm,
+			status,
+			approvalRequested: approvalRequested === true ? true : undefined,
+		});
+		return res.status(200).send({ communities, totalCount });
+	}),
+);
 
 router.delete(
 	'/api/spamTags/user',
@@ -249,75 +261,78 @@ router.delete(
 	}),
 );
 
-router.post('/api/spamTags/queryUsersForSpam', async (req, res) => {
-	const {
-		offset,
-		limit,
-		searchTerm,
-		status,
-		ordering,
-		spamTagPresence,
-		communitySubdomain,
-		createdAfter,
-		createdBefore,
-		activeAfter,
-		activeBefore,
-		minActivities,
-		maxActivities,
-		hasCommunityBan,
-		spamFieldsFilter,
-	} = req.body;
-	const canQuery = await canManipulateSpamTags({
-		userId: expect(req.user).id,
-	});
-	if (!canQuery) {
-		throw new ForbiddenError();
-	}
-
-	const parsedSpamFieldsFilter = (() => {
-		if (Array.isArray(spamFieldsFilter)) {
-			return { include: spamFieldsFilter as SpamFieldsFilterKey[] };
+router.post(
+	'/api/spamTags/queryUsersForSpam',
+	wrap(async (req, res) => {
+		const {
+			offset,
+			limit,
+			searchTerm,
+			status,
+			ordering,
+			spamTagPresence,
+			communitySubdomain,
+			createdAfter,
+			createdBefore,
+			activeAfter,
+			activeBefore,
+			minActivities,
+			maxActivities,
+			hasCommunityBan,
+			spamFieldsFilter,
+		} = req.body;
+		const canQuery = await canManipulateSpamTags({
+			userId: expect(req.user).id,
+		});
+		if (!canQuery) {
+			throw new ForbiddenError();
 		}
 
-		if (!spamFieldsFilter || typeof spamFieldsFilter !== 'object') {
-			return undefined;
-		}
+		const parsedSpamFieldsFilter = (() => {
+			if (Array.isArray(spamFieldsFilter)) {
+				return { include: spamFieldsFilter as SpamFieldsFilterKey[] };
+			}
 
-		const filterObject = spamFieldsFilter as SpamFieldsFilter;
-		const include = Array.isArray(filterObject.include)
-			? (filterObject.include as SpamFieldsFilterKey[])
-			: undefined;
-		const exclude = Array.isArray(filterObject.exclude)
-			? (filterObject.exclude as SpamFieldsFilterKey[])
-			: undefined;
+			if (!spamFieldsFilter || typeof spamFieldsFilter !== 'object') {
+				return undefined;
+			}
 
-		if (!include?.length && !exclude?.length) {
-			return undefined;
-		}
+			const filterObject = spamFieldsFilter as SpamFieldsFilter;
+			const include = Array.isArray(filterObject.include)
+				? (filterObject.include as SpamFieldsFilterKey[])
+				: undefined;
+			const exclude = Array.isArray(filterObject.exclude)
+				? (filterObject.exclude as SpamFieldsFilterKey[])
+				: undefined;
 
-		return { include, exclude };
-	})();
+			if (!include?.length && !exclude?.length) {
+				return undefined;
+			}
 
-	const queryResult = await queryUsersForSpamManagement({
-		offset: offset && parseInt(offset, 10),
-		limit: limit && parseInt(limit, 10),
-		ordering,
-		searchTerm,
-		status: status ?? null,
-		includeAffiliation: true,
-		spamTagPresence,
-		communitySubdomain,
-		createdAfter,
-		createdBefore,
-		activeAfter,
-		activeBefore,
-		minActivities: minActivities != null ? Number(minActivities) : undefined,
-		maxActivities: maxActivities != null ? Number(maxActivities) : undefined,
-		hasCommunityBan: !!hasCommunityBan,
-		spamFieldsFilter: parsedSpamFieldsFilter,
-	});
-	return res.status(200).send(queryResult);
-});
+			return { include, exclude };
+		})();
+
+		const queryResult = await queryUsersForSpamManagement({
+			offset: offset && parseInt(offset, 10),
+			limit: limit && parseInt(limit, 10),
+			ordering,
+			searchTerm,
+			status: status ?? null,
+			includeAffiliation: true,
+			spamTagPresence,
+			communitySubdomain,
+			createdAfter,
+			createdBefore,
+			activeAfter,
+			activeBefore,
+			minActivities: minActivities != null ? Number(minActivities) : undefined,
+			maxActivities: maxActivities != null ? Number(maxActivities) : undefined,
+			hasCommunityBan: !!hasCommunityBan,
+			spamFieldsFilter: parsedSpamFieldsFilter,
+		});
+		return res.status(200).send(queryResult);
+	}),
+);
 
 router.post(
 	'/api/spamTags/userRecentDiscussions',

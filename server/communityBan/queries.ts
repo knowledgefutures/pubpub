@@ -1,7 +1,10 @@
 import type { BanReason, BanStatus } from 'types';
 
-import { Community, CommunityBan, SpamTag, ThreadComment, User } from 'server/models';
+import { Op } from 'sequelize';
+
+import { Community, CommunityBan, Pub, SpamTag, ThreadComment, User } from 'server/models';
 import { contextFromUser, notify } from 'server/spamTag/notifications';
+import { getParentModelForThread } from 'server/thread/queries';
 
 type CreateBanOptions = {
 	userId: string;
@@ -62,11 +65,19 @@ export const isUserBannedInCommunityByHostname = async (
 	userId: string,
 	hostname: string,
 ): Promise<boolean> => {
-	const subdomain = hostname.replace(/\.pubpub\.org$|\.duqduq\.org$/, '');
+	const domain = hostname.toLowerCase();
+	const subdomain = domain.replace(/\.pubpub\.org$|\.duqduq\.org$/, '');
 	const user = await CommunityBan.findOne({
 		raw: true,
-		where: { userId, status: 'active', '$community.subdomain$': subdomain },
-		include: [{ model: Community, as: 'community', where: { subdomain } }],
+		where: { userId, status: 'active' },
+		include: [
+			{
+				model: Community,
+				as: 'community',
+				required: true,
+				where: { [Op.or]: [{ subdomain }, { domain }] },
+			},
+		],
 	});
 	return user !== null;
 };
@@ -76,12 +87,26 @@ export const getBansForCommunity = async (communityId: string) => {
 		where: { communityId },
 		order: [['createdAt', 'DESC']],
 		include: [
-			{ model: User, as: 'user', attributes: ['id', 'fullName', 'slug', 'email'] },
+			{ model: User, as: 'user', attributes: ['id', 'fullName', 'slug'] },
 			{ model: User, as: 'actor', attributes: ['id', 'fullName', 'slug'] },
 			{ model: ThreadComment, as: 'sourceThreadComment', attributes: ['id', 'text'] },
 			{ model: SpamTag, as: 'spamTag', attributes: ['id', 'status'] },
 		],
 	});
+};
+
+export const isCommentByUserInCommunity = async (
+	threadCommentId: string,
+	userId: string,
+	communityId: string,
+) => {
+	const comment = await ThreadComment.findOne({ where: { id: threadCommentId, userId } });
+	const parent =
+		comment &&
+		(await getParentModelForThread<{ pub: Pub }>(comment.threadId, {
+			include: [{ model: Pub, as: 'pub' }],
+		}));
+	return parent?.value.pub.communityId === communityId;
 };
 
 export const getActiveBannedUsersForCommunity = async (communityId: string) => {

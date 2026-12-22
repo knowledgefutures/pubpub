@@ -31,7 +31,7 @@ const mountDonorboxWidget = (container: HTMLDivElement) => {
 
 const CommunityCreatedView = ({ subdomain, orgName }: { subdomain: string; orgName?: string }) => {
 	const donorboxRef = useRef<HTMLDivElement>(null);
-	const url = communityUrl({ subdomain });
+	const url = `${communityUrl({ subdomain })}/auth/login?return_to=/`;
 
 	useEffect(() => {
 		if (donorboxRef.current) {

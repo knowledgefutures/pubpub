@@ -1,6 +1,6 @@
 import type * as types from 'types';
 
-import { Op } from 'sequelize';
+import { literal, Op } from 'sequelize';
 
 import { fetchAssociationsForActivityItems } from 'server/activityItem/fetch';
 import { fetchFacetsForScopeIds } from 'server/facets';
@@ -10,6 +10,8 @@ import {
 	type UserNotificationPreferences,
 	UserSubscription,
 } from 'server/models';
+import { getSessionCommunityId } from 'server/requestLimits';
+import { sequelize } from 'server/sequelize';
 import {
 	getOrCreateUserNotificationPreferences,
 	updateUserNotificationPreferences,
@@ -38,6 +40,26 @@ type DeleteOptions = {
 	userId: string;
 	userNotificationIds: string[];
 };
+
+/** On a community's host, a person has only the notifications about that community. */
+const getNotificationsInReach = async (userId: string) => {
+	const communityId = await getSessionCommunityId(userId);
+	if (communityId === undefined) {
+		return {};
+	}
+	const activityItemIds = communityId
+		? literal(
+				`(SELECT id FROM "ActivityItems" WHERE "communityId" = ${sequelize.escape(communityId)})`,
+			)
+		: [];
+	return { activityItemId: { [Op.in]: activityItemIds } };
+};
+
+export const getNotificationReadStates = async (userId: string) =>
+	UserNotification.findAll({
+		where: { userId, ...(await getNotificationsInReach(userId)) },
+		attributes: ['id', 'isRead'],
+	});
 
 const getLatestNotificationDateToShow = async (
 	preferences: types.UserNotificationPreferences | UserNotificationPreferences,
@@ -77,6 +99,7 @@ export const fetchUserNotifications = async (
 	const latestDateToShow = await getLatestNotificationDateToShow(notificationPreferences, now);
 	const sharedWhere = {
 		userId,
+		...(await getNotificationsInReach(userId)),
 		...(latestDateToShow && { createdAt: { [Op.lte]: latestDateToShow } }),
 	};
 
@@ -134,6 +157,7 @@ export const markUserNotificationsRead = async (options: MarkReadOptions) => {
 			where: {
 				userId,
 				id: { [Op.in]: userNotificationIds },
+				...(await getNotificationsInReach(userId)),
 			},
 		},
 	);
@@ -143,7 +167,11 @@ export const markUserNotificationsRead = async (options: MarkReadOptions) => {
 export const deleteUserNotifications = async (options: DeleteOptions) => {
 	const { userId, userNotificationIds } = options;
 	const destroyedCount = await UserNotification.destroy({
-		where: { userId, id: { [Op.in]: userNotificationIds } },
+		where: {
+			userId,
+			id: { [Op.in]: userNotificationIds },
+			...(await getNotificationsInReach(userId)),
+		},
 	});
 	return destroyedCount;
 };

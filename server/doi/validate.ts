@@ -4,6 +4,7 @@ import cheerio from 'cheerio';
 
 import { env } from 'server/env';
 import { type ExternalPublication, type Pub, PubEdge } from 'server/models';
+import { fetchPublicUrl } from 'server/utils/publicFetch';
 import { getPubEdgeIncludes } from 'server/utils/queryHelpers/pubEdgeOptions';
 import { pubEdgeQueries, runQueries } from 'server/utils/scrape';
 import { extractDoiFromUrl } from 'utils/crossref/parseDoi';
@@ -168,7 +169,7 @@ const createExternalPublicationFromMicrodata = ($: ReturnType<typeof cheerio.loa
 
 const extractDoiFromWebPage = async (url: string): Promise<string | null> => {
 	try {
-		const response = await fetch(url);
+		const response = await fetchPublicUrl(url);
 		if (!response.ok) {
 			return null;
 		}

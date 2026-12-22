@@ -1,6 +1,19 @@
 {
     admin localhost:2019
-    debug
+    log default {
+        format filter {
+            wrap json
+            fields {
+                request>headers>X-Pubpub-Origin-Auth delete
+                request>headers>Referer delete
+                request>uri query {
+                    replace access REDACTED
+                    replace token REDACTED
+                    replace code REDACTED
+                }
+            }
+        }
+    }
 }
 
 :80 {

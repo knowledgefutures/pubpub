@@ -25,6 +25,10 @@ export type PubsQuery = {
 	relatedUserIds?: string[];
 	term?: string;
 	submissionStatuses?: null | SubmissionStatus[];
+	/** Only released pubs, and those this user is a member of */
+	visibleToUserId?: null | string;
+	/** Match `relatedUserIds` to Pub members only when the member is this user */
+	relatedMemberUserId?: null | string;
 };
 
 export type PubEdgeIncludesOptions = {
@@ -36,6 +40,8 @@ export type PubEdgeIncludesOptions = {
 export type PubGetOptions = {
 	isAuth?: boolean;
 	isPreview?: boolean;
+	/** Load the Pub's own access hashes, for `sanitizePub` to keep or remove */
+	getAccessHashes?: boolean;
 	communityId?: string;
 	// get collection pubs for pub
 	getCollections?:

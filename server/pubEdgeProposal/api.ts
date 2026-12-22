@@ -25,7 +25,7 @@ router.get(
 		let edge = null;
 
 		if (url) {
-			const pub = await getPubDataFromUrl(url);
+			const pub = await getPubDataFromUrl(url, req.user.id);
 
 			if (pub) {
 				// @ts-expect-error ts-migrate(2322) FIXME: Type '{ targetPub: any; }' is not assignable to ty... Remove this comment to see the full error message

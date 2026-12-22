@@ -5,7 +5,6 @@ import dns from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
 import { BlockList, isIP } from 'node:net';
-import { Readable } from 'node:stream';
 
 import { BadRequestError } from 'server/utils/errors';
 
@@ -56,7 +55,7 @@ export const isPublicAddress = (address: string) => {
 };
 
 const headersObject = (init?: HeadersInit) => {
-	const out: Record<string, string> = {};
+	const out: Record<string, string> = { 'user-agent': 'PubPub (+https://pubpub.org)' };
 	new Headers(init).forEach((value, name) => {
 		out[name] = value;
 	});
@@ -136,17 +135,35 @@ export const createPublicFetcher = ({
 		});
 	};
 
-	const toResponse = (message: IncomingMessage) => {
+	/** Reads the whole body, up to `maxBytes`. */
+	const readBody = async (message: IncomingMessage, maxBytes: number) => {
+		if (Number(message.headers['content-length'] ?? 0) > maxBytes) {
+			message.destroy();
+			throw new BadRequestError(new Error('File too large'));
+		}
+		const chunks: Buffer[] = [];
+		let size = 0;
+		for await (const chunk of message) {
+			size += chunk.length;
+			if (size > maxBytes) {
+				message.destroy();
+				throw new BadRequestError(new Error('File too large'));
+			}
+			chunks.push(chunk);
+		}
+		return Buffer.concat(chunks);
+	};
+
+	const toResponse = (url: URL, message: IncomingMessage, bytes: Buffer) => {
 		const headers = new Headers();
 		for (const [name, value] of Object.entries(message.headers)) {
 			if (Array.isArray(value)) value.forEach((v) => headers.append(name, v));
 			else if (value !== undefined) headers.set(name, value);
 		}
 		const status = message.statusCode ?? 502;
-		const body = [204, 304].includes(status)
-			? null
-			: (Readable.toWeb(message) as ReadableStream);
-		return new Response(body, { status, headers });
+		const body = [204, 205, 304].includes(status) ? null : (bytes as unknown as BodyInit);
+		const response = new Response(body, { status, headers });
+		return Object.defineProperty(response, 'url', { value: url.href });
 	};
 
 	const follow = async (
@@ -169,12 +186,30 @@ export const createPublicFetcher = ({
 		return follow(new URL(location, url), init, protocols, redirectsLeft - 1);
 	};
 
-	/** Fetches a public http(s) URL, checking each redirect target the same way. */
+	/**
+	 * Fetches a public http(s) URL, checking each redirect target the same way. The body is read
+	 * before this returns, within `maxBytes` and `timeoutMs`.
+	 */
 	const fetchPublicUrl = async (
 		input: string | URL,
-		init: Omit<RequestInit, 'redirect'> = {},
+		{
+			maxBytes = 5 * 1024 * 1024,
+			timeoutMs = 15_000,
+			...init
+		}: Pick<RequestInit, 'method' | 'headers'> & {
+			maxBytes?: number;
+			timeoutMs?: number;
+		} = {},
 		redirectsLeft = 5,
-	) => toResponse((await follow(input, init, ['http:', 'https:'], redirectsLeft)).message);
+	) => {
+		const { url, message } = await follow(
+			input,
+			{ ...init, signal: AbortSignal.timeout(timeoutMs) },
+			['http:', 'https:'],
+			redirectsLeft,
+		);
+		return toResponse(url, message, await readBody(message, maxBytes));
+	};
 
 	/** Downloads a public https file within size and time limits, with its content type. */
 	const downloadPublicFile = async (
@@ -192,32 +227,13 @@ export const createPublicFetcher = ({
 		},
 	) => {
 		const signal = AbortSignal.timeout(timeoutMs);
-		const { message } = await follow(
-			input,
-			{ signal, headers: { 'user-agent': 'PubPub (+https://pubpub.org)', ...headers } },
-			['https:'],
-			maxRedirects,
-		);
+		const { message } = await follow(input, { signal, headers }, ['https:'], maxRedirects);
 		if (message.statusCode !== 200) {
 			message.destroy();
 			throw new BadRequestError(new Error('Download failed'));
 		}
-		if (Number(message.headers['content-length'] ?? 0) > maxBytes) {
-			message.destroy();
-			throw new BadRequestError(new Error('File too large'));
-		}
-		const chunks: Buffer[] = [];
-		let size = 0;
-		for await (const chunk of message) {
-			size += chunk.length;
-			if (size > maxBytes) {
-				message.destroy();
-				throw new BadRequestError(new Error('File too large'));
-			}
-			chunks.push(chunk);
-		}
 		return {
-			body: Buffer.concat(chunks),
+			body: await readBody(message, maxBytes),
 			contentType: message.headers['content-type'] ?? null,
 		};
 	};

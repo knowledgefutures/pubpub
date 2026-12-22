@@ -9,6 +9,7 @@ import type { GetManyQueryAny } from './createGetManyQuery';
 
 import { Op } from 'sequelize';
 
+import { withAccessHashes } from 'server/utils/accessHashes';
 import { ensureUserIsCommunityAdmin } from 'utils/ensureUserIsCommunityAdmin';
 
 import { buildWhereClause } from './buildWhereClause';
@@ -142,7 +143,7 @@ export const queryMany =
 				...where,
 			},
 			order: [[sort ?? 'createdAt', order ?? 'DESC']],
-			...(attributes && { attributes }),
+			attributes: attributes ?? withAccessHashes(model),
 			limit: limit ?? 10,
 			offset: offset ?? 0,
 			include: [...defaultIncludes, ...includes],

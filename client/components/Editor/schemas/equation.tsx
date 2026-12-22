@@ -1,7 +1,5 @@
 import type { DOMOutputSpec, Node } from 'prosemirror-model';
 
-import React from 'react';
-
 import { renderHtmlChildren } from '../utils/renderHtml';
 import { counter } from './reactive/counter';
 
@@ -76,14 +74,6 @@ export default {
 		],
 		// @ts-expect-error ts-migrate(2525) FIXME: Initializer provides no value for this binding ele... Remove this comment to see the full error message
 		toDOM: (node: Node, { isStaticallyRendered } = {}) => {
-			if (node.attrs.renderForPandoc) {
-				return (
-					<script
-						type="math/tex-display"
-						dangerouslySetInnerHTML={{ __html: node.attrs.value }}
-					/>
-				) as any;
-			}
 			return [
 				'div',
 				{

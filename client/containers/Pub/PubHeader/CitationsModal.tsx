@@ -3,6 +3,7 @@ import React from 'react';
 import { Classes, Dialog } from '@blueprintjs/core';
 
 import { citationStyles } from 'utils/citations';
+import { sanitizeRichHtml } from 'utils/sanitizeHtml';
 
 import './citationsModal.scss';
 
@@ -39,8 +40,9 @@ const CitationsModal = (props: Props) => {
 					<div className="style-title">{defaultCitationName} (Default)</div>
 					<div
 						className="style-content"
-						// @ts-expect-error ts-migrate(2322) FIXME: Type 'string | undefined' is not assignable to typ... Remove this comment to see the full error message
-						dangerouslySetInnerHTML={{ __html: citationData.pub.default }}
+						dangerouslySetInnerHTML={{
+							__html: sanitizeRichHtml(citationData.pub?.default),
+						}}
 					/>
 				</div>
 				{citationStyle !== 'apa-7' && citationStyle !== 'apa' && (
@@ -48,8 +50,9 @@ const CitationsModal = (props: Props) => {
 						<div className="style-title">APA 7th Edition</div>
 						<div
 							className="style-content"
-							// @ts-expect-error ts-migrate(2322) FIXME: Type 'string | undefined' is not assignable to typ... Remove this comment to see the full error message
-							dangerouslySetInnerHTML={{ __html: citationData.pub.apa }}
+							dangerouslySetInnerHTML={{
+								__html: sanitizeRichHtml(citationData.pub?.apa),
+							}}
 						/>
 					</div>
 				)}
@@ -58,8 +61,9 @@ const CitationsModal = (props: Props) => {
 						<div className="style-title">Harvard</div>
 						<div
 							className="style-content"
-							// @ts-expect-error ts-migrate(2322) FIXME: Type 'string | undefined' is not assignable to typ... Remove this comment to see the full error message
-							dangerouslySetInnerHTML={{ __html: citationData.pub.harvard }}
+							dangerouslySetInnerHTML={{
+								__html: sanitizeRichHtml(citationData.pub?.harvard),
+							}}
 						/>
 					</div>
 				)}
@@ -68,8 +72,9 @@ const CitationsModal = (props: Props) => {
 						<div className="style-title">Vancouver</div>
 						<div
 							className="style-content"
-							// @ts-expect-error ts-migrate(2322) FIXME: Type 'string | undefined' is not assignable to typ... Remove this comment to see the full error message
-							dangerouslySetInnerHTML={{ __html: citationData.pub.vancouver }}
+							dangerouslySetInnerHTML={{
+								__html: sanitizeRichHtml(citationData.pub?.vancouver),
+							}}
 						/>
 					</div>
 				)}
@@ -77,8 +82,9 @@ const CitationsModal = (props: Props) => {
 					<div className="style-title">Bibtex</div>
 					<div
 						className="style-content bibtex"
-						// @ts-expect-error ts-migrate(2322) FIXME: Type 'string | undefined' is not assignable to typ... Remove this comment to see the full error message
-						dangerouslySetInnerHTML={{ __html: citationData.pub.bibtex }}
+						dangerouslySetInnerHTML={{
+							__html: sanitizeRichHtml(citationData.pub?.bibtex),
+						}}
 					/>
 				</div>
 			</div>

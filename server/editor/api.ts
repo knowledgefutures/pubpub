@@ -5,8 +5,17 @@ import { renderToKatexString } from 'utils/katex';
 
 export const router = Router();
 
+const maxStructuredValues = 100;
+
 router.post('/api/editor/citation-format', (req, res) => {
 	const { structuredValues, citationStyleKind, inlineStyleKind } = req.body;
+	if (
+		!Array.isArray(structuredValues) ||
+		structuredValues.length > maxStructuredValues ||
+		!structuredValues.every((value) => typeof value === 'string')
+	) {
+		return res.status(400).json({ error: 'Invalid citations' });
+	}
 	return getStructuredCitations(structuredValues, citationStyleKind, inlineStyleKind)
 		.then((output) => res.status(200).json(output))
 		.catch((err) => res.status(500).json(err));

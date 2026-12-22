@@ -13,6 +13,8 @@ import {
 
 import { apiFetch } from 'client/utils/apiFetch';
 
+import { StaffVisitButton } from '../StaffVisit';
+
 import './customDomains.scss';
 
 const CNAME_TARGET = 'custom-domain-1.pubpub.org';
@@ -219,6 +221,7 @@ const CustomDomains = (props: Props) => {
 										<code>{c.subdomain}</code>
 									</td>
 									<td>
+										<StaffVisitButton subdomain={c.subdomain} />
 										<Button
 											small
 											minimal

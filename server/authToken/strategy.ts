@@ -4,6 +4,7 @@ import type { UserWithPrivateFields } from 'types';
 
 import { Strategy as BearerStrategy } from 'passport-http-bearer';
 
+import { isConfirmedSpamUser } from 'server/spamTag/userQueries';
 import { ForbiddenError } from 'server/utils/errors';
 import { ensureUserIsCommunityAdmin } from 'utils/ensureUserIsCommunityAdmin';
 
@@ -43,6 +44,10 @@ export const bearerStrategy = () => {
 
 			const { expiresAt, user } = authToken;
 
+			if (await isConfirmedSpamUser(authToken.userId)) {
+				return done(new ForbiddenError(new Error('Account restricted')), false);
+			}
+
 			try {
 				const community = await ensureUserIsCommunityAdmin({
 					hostname: req.hostname,
@@ -51,6 +56,7 @@ export const bearerStrategy = () => {
 				if (community.id !== authToken.communityId) {
 					throw new ForbiddenError(new Error('Token is not for this community'));
 				}
+				req.authTokenCommunityId = authToken.communityId;
 			} catch (e) {
 				return done(e, false, 'User is not an admin of this community');
 			}

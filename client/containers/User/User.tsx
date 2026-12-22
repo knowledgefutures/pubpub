@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { Classes, NonIdealState } from '@blueprintjs/core';
+import { AnchorButton, Classes, NonIdealState } from '@blueprintjs/core';
 
 import { GridWrapper, PubPreview } from 'components';
 import { usePageContext } from 'utils/hooks';
@@ -44,7 +44,19 @@ const User = (props: Props) => {
 
 	return (
 		<div id="user-container">
-			{mode === 'edit' && <UserEdit userData={userData} />}
+			{mode === 'edit' && loginData.id && <UserEdit userData={userData} />}
+			{mode === 'edit' && !loginData.id && (
+				<NonIdealState
+					title="Log in to edit your profile"
+					action={
+						<AnchorButton
+							intent="primary"
+							text="Login or Signup"
+							href={`/login?redirect=/user/${userData.slug}/edit`}
+						/>
+					}
+				/>
+			)}
 			{mode !== 'edit' && (
 				<div>
 					<GridWrapper containerClassName="narrow">

@@ -1,28 +1,32 @@
-import type { UserSubscriptionStatus } from 'types';
-
 import { Router } from 'express';
+import { z } from 'zod';
 
 import { canUserSeeThread } from 'server/thread/queries';
-import { ForbiddenError } from 'server/utils/errors';
+import { BadRequestError, ForbiddenError } from 'server/utils/errors';
 import { wrap } from 'server/wrap';
 
 import { setUserSubscriptionStatus } from '../shared/queries';
 
 export const router = Router();
 
+const bodySchema = z.object({
+	threadId: z.string().uuid(),
+	status: z.enum(['muted', 'inactive', 'active']),
+});
+
 const unwrapRequest = (req: any) => {
-	return {
-		userId: req.user?.id as string,
-		threadId: req.body.threadId as string,
-		status: req.body.status as UserSubscriptionStatus,
-	};
+	const parsedBody = bodySchema.safeParse(req.body);
+	if (!parsedBody.success) {
+		throw new BadRequestError(parsedBody.error);
+	}
+	return { userId: req.user?.id as string, ...parsedBody.data };
 };
 
 router.put(
 	'/api/threads/subscriptions',
 	wrap(async (req, res) => {
 		const { threadId, userId, status } = unwrapRequest(req);
-		if (await canUserSeeThread({ userId, threadId })) {
+		if (userId && (await canUserSeeThread({ userId, threadId }))) {
 			const result = await setUserSubscriptionStatus({
 				threadId,
 				userId,

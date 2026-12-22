@@ -35,9 +35,8 @@ describe('/pub', () => {
 		const { draftPub, draftPubEditor, community } = models;
 		const agent = await login(draftPubEditor);
 		const host = getHost(community);
-		console.log(host);
 		const { headers } = await agent.get(`/pub/${draftPub.slug}`).set('Host', host).expect(302);
-		expect(headers.location).toEqual(`https://${host}/pub/${draftPub.slug}/draft`);
+		expect(headers.location).toEqual(`/pub/${draftPub.slug}/draft`);
 	});
 
 	it('404s from /pub/:slug/draft for visitors without view permissions', async () => {
@@ -54,8 +53,20 @@ describe('/pub', () => {
 		const { headers } = await agent
 			.get(`/pub/${releasePub.slug}`)
 			.set('Host', host)
+			.set('localhost', 'elsewhere.example.com')
 			.expect(302);
-		expect(headers.location).toEqual(`https://${host}/pub/${releasePub.slug}/release/3`);
+		expect(headers.location).toEqual(`/pub/${releasePub.slug}/release/3`);
+	});
+
+	it('302s from www to the community without letting the answer be cached', async () => {
+		const { releasePub, community } = models;
+		const agent = await login();
+		const { headers } = await agent
+			.get(`/pub/${releasePub.slug}`)
+			.set('Host', 'www.pubpub.org')
+			.expect(302);
+		expect(headers.location).toEqual(`https://${getHost(community)}/pub/${releasePub.slug}`);
+		expect(headers['cache-control']).toEqual('private, no-store');
 	});
 
 	it('302s from /pub/:slug/branch/:num to /pub/:slug', async () => {
@@ -66,7 +77,7 @@ describe('/pub', () => {
 			.get(`/pub/${releasePub.slug}/branch/1?foo=bar`)
 			.set('Host', host)
 			.expect(302);
-		expect(headers.location).toEqual(`https://${host}/pub/${releasePub.slug}?foo=bar`);
+		expect(headers.location).toEqual(`/pub/${releasePub.slug}?foo=bar`);
 	});
 
 	it('302s from /pub/:slug/:branch/:versionNumber to a specific Release for visitors', async () => {
@@ -77,8 +88,6 @@ describe('/pub', () => {
 			.get(`/pub/${releasePub.slug}/branch/1/2?bar=baz&quz=baz_again`)
 			.set('Host', host)
 			.expect(302);
-		expect(headers.location).toEqual(
-			`https://${host}/pub/${releasePub.slug}/release/2?bar=baz&quz=baz_again`,
-		);
+		expect(headers.location).toEqual(`/pub/${releasePub.slug}/release/2?bar=baz&quz=baz_again`);
 	});
 });

@@ -22,6 +22,23 @@ describe('sniffFileType', () => {
 	});
 });
 
+describe('SVG comments', () => {
+	it('reads an SVG after an XML header and comments', () => {
+		const svg = '<?xml version="1.0"?>\n<!-- one -->\n<!-- two - -- three --><svg></svg>';
+		expect(sniffFileType(bytes(svg))).toBe('svg');
+	});
+
+	it.each([
+		['many comments', '<!---->'.repeat(500)],
+		['an unclosed comment', '<!--'.repeat(1000)],
+		['spaces between comments', `<!---->${' '.repeat(500)}`.repeat(8)],
+	])('reads %s quickly', (_, text) => {
+		const start = performance.now();
+		expect(sniffFileType(bytes(text))).toBe('text');
+		expect(performance.now() - start).toBeLessThan(100);
+	});
+});
+
 describe('matchesExtension', () => {
 	it('checks bytes against the extension', () => {
 		expect(matchesExtension(bytes('%PDF-1.4'), 'pdf')).toBe(true);

@@ -36,7 +36,8 @@ if (noDatabaseTools.includes(process.argv[2])) {
 	if (!process.env.DATABASE_URL || process.env.DATABASE_URL.includes("@db:")) {
 		process.env.DATABASE_URL = "postgres://localhost:5432/unused";
 	}
-} else {
+} else if (process.argv[2] !== "backupDb") {
+	// Loading this also syncs the schema, whose locks block reads during a dump.
 	require("server/hooks");
 }
 

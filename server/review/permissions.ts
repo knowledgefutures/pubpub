@@ -18,7 +18,7 @@ export const getPermissions = async ({
 		return {};
 	}
 
-	const pub = await Pub.findOne({ where: { id: pubId } });
+	const pub = await Pub.findOne({ where: { id: pubId }, attributes: ['id', 'reviewHash'] });
 	const hasAccessHash =
 		typeof reviewAccessHash === 'string' &&
 		reviewAccessHash.length > 0 &&

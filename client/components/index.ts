@@ -100,6 +100,7 @@ export { default as PubTitle } from './PubTitle/PubTitle';
 export { default as QueryListDropdown } from './QueryListDropdown/QueryListDropdown';
 export { default as ReferencesDropdown } from './ReferencesDropdown/ReferencesDropdown';
 export { default as ScopeDropdown } from './ScopeDropdown/ScopeDropdown';
+export { default as SearchSnippet } from './SearchSnippet/SearchSnippet';
 export { default as SettingsSection } from './SettingsSection/SettingsSection';
 export { default as SharingCard } from './SharingCard/SharingCard';
 export { default as SimpleEditor } from './SimpleEditor/SimpleEditor';

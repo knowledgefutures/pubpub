@@ -7,6 +7,7 @@ import { Button as RKButton } from 'reakit/Button';
 
 import { DatePicker } from 'components';
 import { getHostnameForUrl } from 'utils/pubEdge';
+import { safeHref } from 'utils/safeUrls';
 
 import PubEdgeDescriptionButton from './PubEdgeDescriptionButton';
 import PubEdgeLayout from './PubEdgeLayout';
@@ -142,7 +143,7 @@ const PubEdgeEditor = (props: PubEdgeEditorProps) => {
 				renderPublicationDate(),
 				renderDoiField(),
 				// @ts-expect-error ts-migrate(2322) FIXME: Type '{ children: string; href: string; alt: strin... Remove this comment to see the full error message
-				<a href={url} alt={title}>
+				<a href={safeHref(url)} alt={title}>
 					{getHostnameForUrl(url)}
 				</a>,
 			]}

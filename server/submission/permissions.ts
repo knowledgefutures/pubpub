@@ -1,4 +1,5 @@
 import { Collection, Submission, SubmissionWorkflow } from 'server/models';
+import { assertRequestCanUseCommunity } from 'server/requestLimits';
 import { getScope } from 'server/utils/queryHelpers';
 import * as types from 'types';
 import { expect } from 'utils/assert';
@@ -31,8 +32,13 @@ type CanCreateOptions = {
 export const canCreateSubmission = async ({ userId, submissionWorkflowId }: CanCreateOptions) => {
 	const workflow = await SubmissionWorkflow.findOne({
 		where: { id: submissionWorkflowId },
+		include: [{ model: Collection, as: 'collection' }],
 	});
-	return userId && workflow && workflow.enabled;
+	if (!userId || !workflow?.enabled) {
+		return false;
+	}
+	await assertRequestCanUseCommunity(userId, expect(workflow.collection).communityId);
+	return true;
 };
 
 type CanDeleteOptions = {

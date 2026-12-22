@@ -2,6 +2,7 @@ import type { IconName } from 'components';
 import type * as types from 'types';
 
 import { expect } from 'utils/assert';
+import { safeHref } from 'utils/safeUrls';
 
 export const isCommunityNavigationMenu = (
 	item: types.CommunityNavigationEntry,
@@ -57,7 +58,7 @@ export const createSocialNavItems = (
 			icon: 'globe' as const,
 			title: 'Website',
 			value: communityData.website,
-			url: communityData.website,
+			url: safeHref(communityData.website),
 		},
 		{
 			id: 'si-1',
@@ -153,7 +154,7 @@ const getNavbarItemForCommunityNavigationChild = (
 		const isExternal = !href.startsWith('/');
 		return {
 			title,
-			href,
+			href: safeHref(href) ?? '#',
 			id,
 			...(isExternal && { isExternal: true }),
 		};

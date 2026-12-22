@@ -6,6 +6,7 @@ import Cite from 'citation-js';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { setImmediate as nextTurn } from 'timers/promises';
 
 import { getNotesByKindFromDoc, jsonToNode } from 'components/Editor';
 import {
@@ -14,6 +15,7 @@ import {
 	citationStyles,
 } from 'utils/citations';
 import { expiringPromise } from 'utils/promises';
+import { escapeHtml } from 'utils/sanitizeHtml';
 
 /* Different styles available here: */
 /* https://github.com/citation-style-language/styles */
@@ -30,6 +32,22 @@ citationStyles.forEach((style) => {
 /* https://github.com/citation-js/citation-js/blob/master/packages/core/src/plugins/input/data.js#L90-L97 */
 Cite.plugins.input.removeDataParser('@else/url', false);
 Cite.plugins.input.removeDataParser('@else/url', true);
+/* Its pattern is slow on nested brackets */
+Cite.plugins.input.removeTypeParser('@bibtxt/text');
+
+const maxStructuredValueLength = 10_000;
+const maxEntriesPerValue = 50;
+const maxFieldLength = 2000;
+
+/* citeproc is slow on long runs of spaces and quotes. Styles don't show the abstract. */
+const shortenFields = (data: any[]) =>
+	JSON.parse(
+		JSON.stringify(data, (key, value) =>
+			typeof value === 'string' && key !== 'abstract'
+				? value.replace(/\s{2,}/g, ' ').slice(0, maxFieldLength)
+				: value,
+		),
+	);
 
 /* Set the user agent with a mailto to use Crossref's "polite" pool. */
 /* https://www.crossref.org/blog/rebalancing-our-rest-api-traffic/ */
@@ -38,7 +56,7 @@ Cite.util.setUserAgent(
 );
 
 const generateFallbackHash = (structuredValue: string) =>
-	crypto.createHash('md5').update(structuredValue).digest('base64').substring(0, 10);
+	crypto.createHash('md5').update(String(structuredValue)).digest('base64').substring(0, 10);
 
 const extractAuthorFromApa = (apaStyleCitation: string) => {
 	if (
@@ -71,7 +89,15 @@ const getInlineCitation = (
 
 const getSingleCitationAsync = expiringPromise(
 	async (structuredValue: string) => {
-		return Cite.async(structuredValue);
+		if (structuredValue.length > maxStructuredValueLength) {
+			throw new Error('Citation data is too long');
+		}
+		const citationData = await Cite.async(structuredValue);
+		if (citationData.data.length > maxEntriesPerValue) {
+			throw new Error('Citation data has too many entries');
+		}
+		citationData.data = shortenFields(citationData.data);
+		return citationData;
 	},
 	{ timeout: 1000, throws: () => new Error('Citation data failed to load') },
 );
@@ -109,7 +135,7 @@ const getSingleStructuredCitation = async (
 		};
 	} catch (_err) {
 		return {
-			html: '<div>' + structuredInput + '</div>',
+			html: `<div>${escapeHtml(structuredInput)}</div>`,
 			json: 'Error',
 			inline: inlineStyle === 'label' ? `(${fallbackValue})` : null,
 		};
@@ -136,12 +162,13 @@ export const getStructuredCitations = async (
 	// Some Pubs have many (100+) citations, so we batch the `Cite.async` calls
 	// to avoid timeouts.
 	for (const structuredValueSlice of iterStructuredValues(structuredValues, 10)) {
-		// biome-ignore lint/performance/noAwaitInLoops: shhhhhh
-		const renderedStructuredValuesSlice = await Promise.all(
-			structuredValueSlice.map((structuredValue) =>
-				getSingleStructuredCitation(structuredValue, citationStyle, inlineStyle),
-			),
-		);
+		const pending: ReturnType<typeof getSingleStructuredCitation>[] = [];
+		for (const structuredValue of structuredValueSlice) {
+			// biome-ignore lint/performance/noAwaitInLoops: lets other requests run in between
+			await nextTurn();
+			pending.push(getSingleStructuredCitation(structuredValue, citationStyle, inlineStyle));
+		}
+		const renderedStructuredValuesSlice = await Promise.all(pending);
 		for (const renderedStructuredValue of renderedStructuredValuesSlice) {
 			renderedStructuredValues.push(renderedStructuredValue);
 		}

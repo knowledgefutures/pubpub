@@ -1,6 +1,7 @@
 import type * as types from 'types';
 
 import { Discussion, Pub, ReviewNew, Thread, Visibility } from 'server/models';
+import { getViewerInCommunity } from 'server/requestLimits';
 import { filterUsersAcceptedByVisibility } from 'server/visibility/queries';
 
 type FilterUsersOptions = {
@@ -42,10 +43,13 @@ export const filterUsersWhoCanSeeThread = async (
 
 	if (parent) {
 		const { visibility, pub } = parent.value;
+		const viewerIds = await Promise.all(
+			userIds.map((userId) => getViewerInCommunity(userId, pub.communityId)),
+		);
 		return filterUsersAcceptedByVisibility({
 			visibility,
 			scope: { pubId: pub.id, communityId: pub.communityId },
-			userIds,
+			userIds: viewerIds.filter((userId): userId is string => !!userId),
 		});
 	}
 	return [];

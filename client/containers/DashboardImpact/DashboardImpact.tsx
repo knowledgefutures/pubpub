@@ -14,6 +14,7 @@ import {
 
 import { DashboardFrame } from 'components';
 import { usePageContext } from 'utils/hooks';
+import { safeSitePath } from 'utils/safeUrls';
 
 import './dashboardImpact.scss';
 
@@ -741,7 +742,7 @@ const DashboardImpact = () => {
 									key: 'pageTitle',
 									label: 'Page',
 									render: (v: string, row: TopPageRow) => (
-										<a href={row.path} title={row.path}>
+										<a href={safeSitePath(row.path)} title={row.path}>
 											{v || row.path || '(home)'}
 										</a>
 									),

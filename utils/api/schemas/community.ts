@@ -3,9 +3,12 @@ import type * as types from 'types';
 import { z } from 'zod';
 
 import { discussionCreationAccessValues } from 'types/community';
+import { isColor } from 'utils/isColor';
 
 import { baseSchema } from '../utils/baseSchema';
 import { analyticsSettingsSchema } from './analyticsSettings';
+
+const colorSchema = z.string().refine(isColor, 'Must be a color such as #2D2E2F');
 
 const communityHeaderLinkSchema = z.object({
 	title: z.string(),
@@ -54,8 +57,8 @@ export const communitySchema = baseSchema.extend({
 	description: z.string().max(280).nullable(),
 	avatar: z.string().nullable(),
 	favicon: z.string().nullable(),
-	accentColorLight: z.string(),
-	accentColorDark: z.string(),
+	accentColorLight: colorSchema,
+	accentColorDark: colorSchema,
 	hideCreatePubButton: z.boolean().nullable(),
 	headerLogo: z.string().nullable(),
 	headerLinks: z.array(communityHeaderLinkSchema).nullable(),
@@ -65,8 +68,8 @@ export const communitySchema = baseSchema.extend({
 	hideHeaderLogo: z.boolean().nullable(),
 	heroLogo: z.string().nullable(),
 	heroBackgroundImage: z.string().nullable(),
-	heroBackgroundColor: z.string().nullable(),
-	heroTextColor: z.string().nullable(),
+	heroBackgroundColor: colorSchema.or(z.literal('')).nullable(),
+	heroTextColor: colorSchema.or(z.literal('')).nullable(),
 	useHeaderGradient: z.boolean().nullable(),
 	heroImage: z.string().nullable(),
 	heroTitle: z.string().nullable(),
@@ -103,7 +106,7 @@ export const communitySchema = baseSchema.extend({
 	templateId: z.string().uuid().nullable(),
 	orgId: z.string().uuid().nullable(),
 	cmsMode: z.boolean().default(false),
-	canonicalBaseUrl: z.string().url().nullable(),
+	canonicalBaseUrl: z.string().max(2048).url().nullable(),
 	canonicalPubUrlTemplate: z
 		.string()
 		.regex(/\{slug\}/, 'Template must contain {slug}')

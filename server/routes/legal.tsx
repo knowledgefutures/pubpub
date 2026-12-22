@@ -45,8 +45,8 @@ router.get('/legal/:tab', async (req, res, next) => {
 			adminCommunities,
 		] = await Promise.all([
 			getInitialData(req),
-			userId ? getIntegrations(userId) : [],
-			userId ? getOrCreateUserNotificationPreferences(userId) : undefined,
+			isSettingsTab && userId ? getIntegrations(userId) : [],
+			isSettingsTab && userId ? getOrCreateUserNotificationPreferences(userId) : undefined,
 			isSettingsTab && userId ? getAccountExports(userId) : undefined,
 			isSettingsTab && userId ? getAdminCommunitiesForUser(userId) : undefined,
 		]);

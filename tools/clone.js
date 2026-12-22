@@ -16,6 +16,7 @@ import {
 	ThreadComment,
 	User,
 } from 'server/models';
+import { withAccessHashes } from 'server/utils/accessHashes';
 import { asyncMap } from 'utils/async';
 
 import { createDraft, getDraftFirebasePath } from 'server/draft/queries';
@@ -55,14 +56,22 @@ const applyAttributeMaps = (model, attributeMaps) => {
 };
 
 const cloneModel = async (Model, id, attributeMaps) => {
-	const model = await Model.findOne({ where: { id }, raw: true });
+	const model = await Model.findOne({
+		where: { id },
+		attributes: withAccessHashes(Model),
+		raw: true,
+	});
 	const nextModel = applyAttributeMaps(model, attributeMaps);
 	delete nextModel.id;
 	return [model, await Model.create(nextModel)];
 };
 
 const cloneManyModels = async (Model, association, attributeMaps, withCreatedModelFn) => {
-	const allModels = await Model.findAll({ where: association, raw: true });
+	const allModels = await Model.findAll({
+		where: association,
+		attributes: withAccessHashes(Model),
+		raw: true,
+	});
 	const map = {};
 	await Promise.all(
 		allModels.map(async (model) => {

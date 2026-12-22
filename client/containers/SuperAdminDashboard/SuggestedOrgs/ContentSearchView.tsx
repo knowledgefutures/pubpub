@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { InputGroup, NonIdealState, Spinner, Tab, type TabId, Tabs, Tag } from '@blueprintjs/core';
 
+import { SearchSnippet } from 'components';
+
 type SortField = 'name' | 'pubCount' | 'communityCount';
 type SortDir = 'asc' | 'desc';
 type DetailTab = 'pubs' | 'communities';
@@ -59,11 +61,9 @@ const PubCard = ({
 				)}
 			</div>
 			{pub.matchContext && (
-				<div
-					className="cs-pub-card-context"
-					// biome-ignore lint/security/noDangerouslySetInnerHtml: ts_headline output with <b> tags
-					dangerouslySetInnerHTML={{ __html: pub.matchContext }}
-				/>
+				<div className="cs-pub-card-context">
+					<SearchSnippet snippet={pub.matchContext} />
+				</div>
 			)}
 		</div>
 	);

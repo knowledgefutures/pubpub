@@ -1,3 +1,4 @@
+import { EventEmitter } from 'events';
 import { vi } from 'vitest';
 
 import { createPubEdge } from 'server/pubEdge/queries';
@@ -7,6 +8,8 @@ import { setEnvironment } from 'utils/environment';
 
 import { getCorrectHostname } from '../getCorrectHostname';
 import { getPPLic } from '../getHashedUserId';
+import { purgeSurrogateTag } from '../purge';
+import { purgeMiddleware } from '../purgeMiddleware';
 
 const superAdminConfig = {
 	id: crypto.randomUUID(),
@@ -132,6 +135,10 @@ const models = modelize`
 
 	Community releaseTestCommunity {
 		domain: ${releaseTestCommunityDomain}
+		Member {
+			permissions: "admin"
+			User releaseTestAdmin {}
+		}
 		Pub releaseTestPub {
 			slug: ${releaseTestPubSlug}
 			PubAttribution {
@@ -202,7 +209,7 @@ describe('purging', () => {
 
 		await finishDeferredTasks();
 
-		expectFastlyPurge({ key: 'demo.pubpub.org' });
+		expectFastlyPurge({ key: 'www.pubpub.org' });
 	});
 	it('should not purge on GET routes, non-API routes, and certain excluded routes', async () => {
 		const { community, admin, testPub, testPage } = models;
@@ -230,6 +237,73 @@ describe('purging', () => {
 
 		expect(global.fetch).toHaveBeenCalledTimes(0);
 	}, 70000);
+
+	it('does not purge for page views and rendering', async () => {
+		const agent = await login();
+		await agent
+			.post('/api/editor/latex-render')
+			.send({ value: 'x', isBlock: false })
+			.expect(200);
+		await agent
+			.post('/api/password-reset')
+			.send({ email: 'nobody@example.org' })
+			.then(() => {});
+		await finishDeferredTasks();
+		expect(global.fetch).not.toHaveBeenCalled();
+	});
+
+	it("purges the signed-in user's own tag, whatever the cookie says", async () => {
+		const schedulePurge = vi.fn(async () => {});
+		const run = async (user?: { id: string }) => {
+			const res = Object.assign(new EventEmitter(), { statusCode: 200 });
+			await purgeMiddleware(schedulePurge)(
+				{
+					method: 'POST',
+					path: '/api/userDismissable',
+					hostname: 'journal.example.org',
+					cookies: { 'pp-lic': '../other' },
+					user,
+				} as any,
+				res as any,
+				vi.fn(),
+			);
+			res.emit('finish');
+			await finishDeferredTasks();
+		};
+		await run();
+		expect(schedulePurge).not.toHaveBeenCalled();
+		await run({ id: models.admin.id });
+		expect(schedulePurge.mock.calls).toEqual([[getPPLic(models.admin)]]);
+	});
+
+	it('purges only hostnames for a request, and one tag at a time', async () => {
+		const schedulePurge = vi.fn(async () => {});
+		const run = async (hostname: string, path = '/api/pubs') => {
+			const res = new EventEmitter() as any;
+			res.statusCode = 200;
+			await purgeMiddleware(schedulePurge)(
+				{ method: 'POST', path, hostname, cookies: {} } as any,
+				res,
+				vi.fn(),
+			);
+			res.emit('finish');
+			await finishDeferredTasks();
+		};
+		await run('../other');
+		await run('..');
+		await run('x/../../other#');
+		await run('journal.example.org', '/api/ev');
+		await run('journal.example.org', '/api/ev/');
+		await run('journal.example.org', '/API/Ev');
+		await run('journal.example.org', '/api/userDismissable/');
+		await run('journal.example.org', '/api/spamTags/queryCommunitiesForSpam');
+		expect(schedulePurge).not.toHaveBeenCalled();
+		await run('journal.example.org');
+		expect(schedulePurge.mock.calls).toEqual([['journal.example.org']]);
+
+		await purgeSurrogateTag('a/../../b');
+		expectFastlyPurge({ key: 'a%2F..%2F..%2Fb' });
+	});
 
 	it('should debounce purges', async () => {
 		const { community, admin } = models;
@@ -276,8 +350,8 @@ describe('purging', () => {
 
 		const agent = await login(admin);
 
-		const host = `something.pubpub.org`;
-		const fakeHost = 'fake.pubpub.org';
+		const host = `${community.subdomain}.pubpub.org`;
+		const otherHost = 'www.pubpub.org';
 
 		const callsThatShouldPurge = [
 			agent
@@ -295,7 +369,7 @@ describe('purging', () => {
 					title: 'test collection',
 					kind: 'tag',
 				})
-				.set('Host', fakeHost),
+				.set('Host', otherHost),
 			agent
 				.post('/api/collections')
 				.send({
@@ -311,7 +385,7 @@ describe('purging', () => {
 					title: 'test collection',
 					kind: 'tag',
 				})
-				.set('Host', fakeHost),
+				.set('Host', otherHost),
 		];
 
 		await Promise.all(callsThatShouldPurge);
@@ -319,8 +393,8 @@ describe('purging', () => {
 		await finishDeferredTasks();
 
 		expect(global.fetch).toHaveBeenCalledTimes(2);
-		expectFastlyPurge({ key: 'something.pubpub.org' });
-		expectFastlyPurge({ key: 'fake.pubpub.org' });
+		expectFastlyPurge({ key: host });
+		expectFastlyPurge({ key: otherHost });
 	}, 50000);
 
 	it('should not purge on qubqub', async () => {
@@ -329,7 +403,7 @@ describe('purging', () => {
 		const agent = await login(admin);
 
 		setEnvironment(false, false, true);
-		const host = `something.pubpub.org`;
+		const host = `${community.subdomain}.pubpub.org`;
 
 		await agent
 			.post('/api/collections')
@@ -468,7 +542,7 @@ describe('advanced purging tests', () => {
 		setEnvironment(false, false, false);
 		// we want to make sure that the purge calls in the previous tests aren't counted
 
-		const unique = 'unique.com';
+		const unique = 'www.pubpub.org';
 		await agent
 			.put('/api/users')
 			.send({
@@ -506,12 +580,12 @@ describe('advanced purging tests', () => {
 	}, 20_000);
 
 	it('purges the user pages cache when a user is added or removed from a Pub attribution', async () => {
-		const { superAdmin, community } = models;
+		const { admin, community } = models;
 
-		const agent = await login(superAdmin);
+		const agent = await login(admin);
 
 		setEnvironment(true, false, false);
-		const unique = 'unique.com';
+		const unique = 'www.pubpub.org';
 
 		const { body } = await agent
 			.post('/api/pubs')
@@ -523,7 +597,7 @@ describe('advanced purging tests', () => {
 
 		await finishDeferredTasks();
 
-		expectFastlyPurge({ key: superAdmin.slug });
+		expectFastlyPurge({ key: admin.slug });
 		expectFastlyPurge({ key: unique });
 
 		vi.clearAllMocks();
@@ -563,7 +637,7 @@ describe('advanced purging tests', () => {
 				communityId: community.id,
 				attributions: [
 					{
-						userId: superAdmin.id,
+						userId: admin.id,
 						affiliation: 'batch',
 						order: 0.5,
 					},
@@ -573,14 +647,14 @@ describe('advanced purging tests', () => {
 
 		await finishDeferredTasks();
 
-		expectFastlyPurge({ key: superAdmin.slug });
+		expectFastlyPurge({ key: admin.slug });
 		expectFastlyPurge({ key: unique });
 	});
 
 	it('purges the user pages for PubAttributions whenever a Release is created', async () => {
-		const { superAdmin, releaseTestCommunity, releaseTestPub } = models;
+		const { superAdmin, releaseTestAdmin, releaseTestCommunity, releaseTestPub } = models;
 
-		const agent = await login(superAdmin);
+		const agent = await login(releaseTestAdmin);
 
 		await agent
 			.post('/api/releases')

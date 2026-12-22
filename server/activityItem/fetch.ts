@@ -29,6 +29,7 @@ import {
 	ThreadComment,
 	User,
 } from 'server/models';
+import { stripAccessHashes } from 'server/utils/queryHelpers/stripAccessHashes';
 import { indexById } from 'utils/arrays';
 import { expect } from 'utils/assert';
 
@@ -263,7 +264,7 @@ const fetchModels = async <T extends WithId, A extends string[] | readonly strin
 		where: { id: { [Op.in]: Array.from(ids) } },
 		...(attributes && { attributes }),
 	});
-	return indexById(models as T[]);
+	return indexById(stripAccessHashes(models) as T[]);
 };
 
 const awaitAssociations = async (

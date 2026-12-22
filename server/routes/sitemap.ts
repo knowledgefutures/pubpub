@@ -25,6 +25,9 @@ const s3 = createPubPubS3Client({
 });
 
 const pipeline = promisify(stream.pipeline);
+const logError = (err?: Error | null) => {
+	if (err) console.error(err);
+};
 const keyPrefix = isProd() ? 'prod' : 'dev';
 
 const uploadFromStream = (key) => {
@@ -142,7 +145,7 @@ router.get(
 		res.header('Content-Encoding', 'gzip');
 		res.header('Content-Type', 'application/xml');
 
-		return sitemapFileStream.pipe(res);
+		return stream.pipeline(sitemapFileStream, res, logError);
 	}),
 );
 
@@ -173,7 +176,7 @@ router.get(
 			res.header('Content-Encoding', 'gzip');
 			res.header('Content-Type', 'application/xml');
 
-			return sitemapFileStream.pipe(res);
+			return stream.pipeline(sitemapFileStream, res, logError);
 		}
 
 		return res.sendStatus(404);

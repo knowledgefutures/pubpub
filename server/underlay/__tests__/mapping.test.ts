@@ -222,7 +222,7 @@ describe('underlay/mapping — canonical pub metadata', () => {
 			id: 'p1',
 			slug: 'p1',
 			title: 'Plain Title',
-			htmlTitle: '<em>Styled</em> Title',
+			htmlTitle: '<em class="a">Styled</em> Title<img src=x>',
 			createdAt: '2026-01-05T00:00:00.000Z',
 			customPublishedAt: '2025-12-01T00:00:00.000Z',
 			license: 'cc-by',

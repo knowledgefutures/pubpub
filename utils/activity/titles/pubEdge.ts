@@ -5,6 +5,7 @@ import type { TitleRenderer } from '../../../client/utils/activity/types';
 import { pubShortUrl } from 'utils/canonicalUrls';
 import { getDashUrl } from 'utils/dashboard';
 import { relationTypeDefinitions } from 'utils/pubEdge';
+import { safeHref } from 'utils/safeUrls';
 
 import { getPubEdgeFromContext, getPubFromContext } from './util';
 
@@ -22,7 +23,7 @@ export const pubEdgeTargetTitle: TitleRenderer<AcceptedItem> = (item) => {
 	const { externalPublication } = target;
 	return {
 		title: externalPublication.title,
-		href: externalPublication.url,
+		href: safeHref(externalPublication.url),
 	};
 };
 

@@ -2,8 +2,10 @@ import cheerio from 'cheerio';
 import { Op } from 'sequelize';
 
 import { Community, Pub } from 'server/models';
+import { canViewPub } from 'server/pub/permissions';
 import { fetchPublicUrl } from 'server/utils/publicFetch';
 import { getOptionsForIncludedPub } from 'server/utils/queryHelpers/pubEdgeOptions';
+import { stripAccessHashes } from 'server/utils/queryHelpers/stripAccessHashes';
 import { pubEdgeQueries, runQueries } from 'server/utils/scrape';
 import { expect } from 'utils/assert';
 import { extractDoiFromUrl } from 'utils/crossref/parseDoi';
@@ -149,7 +151,7 @@ export const createPubEdgeProposalFromArbitraryUrl = async (url: string) => {
 	};
 };
 
-export const getPubDataFromUrl = async (url: URL) => {
+export const getPubDataFromUrl = async (url: URL, userId: string) => {
 	const { hostname, pathname } = url;
 	const matches = pathname.match(/^\/pub\/(\w+)/);
 
@@ -178,5 +180,9 @@ export const getPubDataFromUrl = async (url: URL) => {
 		include: getOptionsForIncludedPub({ includeCommunity: false }),
 	});
 
-	return pub || null;
+	if (!pub || !(await canViewPub({ userId, pubId: pub.id }))) {
+		return null;
+	}
+
+	return stripAccessHashes(pub);
 };

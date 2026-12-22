@@ -6,6 +6,7 @@ import Color from 'color';
 import { apiFetch } from 'client/utils/apiFetch';
 import { Altcha, Honeypot } from 'components';
 import { getResizedUrl } from 'utils/images';
+import { safeHref } from 'utils/safeUrls';
 
 import './layoutBanner.scss';
 
@@ -90,9 +91,10 @@ class LayoutBanner extends Component<Props, State> {
 
 		let buttonUrl;
 		if (buttonType === 'link') {
-			buttonUrl = this.props.content.buttonUrl;
+			buttonUrl = safeHref(this.props.content.buttonUrl);
 		} else if (!isLoggedIn && buttonType === 'create-pub') {
-			buttonUrl = `/login?redirect=${this.props.locationData.path}`;
+			const { path, queryString } = this.props.locationData;
+			buttonUrl = `/login?redirect=${path}${queryString}`;
 		} else if (buttonType === 'signup') {
 			buttonUrl = 'signup';
 		}

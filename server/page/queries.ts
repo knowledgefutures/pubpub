@@ -7,7 +7,7 @@ import { Community, Page } from 'server/models';
 import { PubPubError } from 'server/utils/errors';
 import { findAcceptableSlug, slugIsAvailable } from 'server/utils/slugs';
 import { expect } from 'utils/assert';
-import { generateHash } from 'utils/hashes';
+import { generateAccessHash } from 'utils/hashes';
 import { generateDefaultPageLayout } from 'utils/pages';
 import { slugifyString } from 'utils/strings';
 
@@ -52,7 +52,7 @@ export const createPage = async (
 				: generateDefaultPageLayout(),
 			layoutAllowsDuplicatePubs: inputValues.layoutAllowsDuplicatePubs ?? false,
 			isNarrowWidth: inputValues.isNarrowWidth,
-			viewHash: generateHash(8),
+			viewHash: generateAccessHash(),
 		},
 		{ actorId },
 	);

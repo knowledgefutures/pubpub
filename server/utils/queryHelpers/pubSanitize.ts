@@ -6,17 +6,29 @@ import sanitizeDiscussions from './discussionsSanitize';
 import sanitizeReviews from './reviewsSanitize';
 import { sanitizePubEdges } from './sanitizePubEdge';
 import { stripAccessHashes } from './stripAccessHashes';
+import { filterVisibleMembers } from './util';
 
 const sanitizeHashes = (pubData, activePermissions) => {
 	const { editHash, viewHash, commentHash, reviewHash } = pubData;
-	const { canView, canViewDraft, canEdit, canEditDraft } = activePermissions;
+	const { canView, canEdit } = activePermissions;
 	return {
-		viewHash: canView || canViewDraft ? viewHash : null,
-		editHash: canEdit || canEditDraft ? editHash : null,
+		viewHash: canView ? viewHash : null,
+		editHash: canEdit ? editHash : null,
 		commentHash: canView ? commentHash : null,
 		reviewHash: canView ? reviewHash : null,
 	};
 };
+
+const sanitizeSubmission = (submission) =>
+	submission?.submissionWorkflow
+		? {
+				...submission,
+				submissionWorkflow: {
+					...submission.submissionWorkflow,
+					targetEmailAddresses: undefined,
+				},
+			}
+		: submission;
 
 const filterDiscussionsByDraftOrRelease = (discussions: Discussion[], isRelease: boolean) => {
 	const shownVisibilityAccess = isRelease ? 'public' : 'members';
@@ -47,11 +59,23 @@ export default (
 		return member.userId === initialData.loginData.id;
 	});
 	const visibleCollectionIds = initialData.communityData.collections.map((cl) => cl.id);
-	const filteredCollectionPubs = pubData.collectionPubs
-		? pubData.collectionPubs.filter((item) => {
-				return visibleCollectionIds.includes(item.collectionId);
-			})
-		: [];
+	const filteredCollectionPubs = (pubData.collectionPubs || [])
+		.filter((item) => visibleCollectionIds.includes(item.collectionId))
+		.map((item) =>
+			item.collection?.members
+				? {
+						...item,
+						collection: {
+							...item.collection,
+							members: filterVisibleMembers(
+								item.collection.members,
+								canView,
+								loginData.id,
+							),
+						},
+					}
+				: item,
+		);
 	const hasCollectionMemberAccess = filteredCollectionPubs.reduce((prev, currCp) => {
 		const currCollection = initialData.communityData.collections.find((cl) => {
 			return currCp.collectionId === cl.id;
@@ -96,16 +120,19 @@ export default (
 	const reviews =
 		pubData.reviews && sanitizeReviews(pubData.reviews, activePermissions, loginData.id);
 
-	const edges = pubData.edges && sanitizePubEdges(initialData, pubData.edges);
+	const sanitizeEdges = (edges) => edges && sanitizePubEdges(initialData, edges);
+	const isMember = canView || hasPubMemberAccess || hasCollectionMemberAccess;
 
 	return {
 		...pubData,
 		...sanitizeHashes(pubData, activePermissions),
 		attributions: pubData.attributions.map(ensureUserForAttribution),
 		draft: isRelease ? null : pubData.draft,
-		submission: isRelease ? null : pubData.submission,
+		submission: isRelease ? null : sanitizeSubmission(pubData.submission),
+		members: isMember ? pubData.members : [],
 		discussions,
-		edges,
+		inboundEdges: sanitizeEdges(pubData.inboundEdges),
+		outboundEdges: sanitizeEdges(pubData.outboundEdges),
 		reviews,
 		exports: getFilteredExports(pubData, isRelease),
 		collectionPubs: stripAccessHashes(filteredCollectionPubs),

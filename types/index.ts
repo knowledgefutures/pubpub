@@ -33,6 +33,7 @@ export * from './sequelize-helpers';
 export * from './serializedModel';
 export * from './slug';
 export * from './spam';
+export * from './staffVisit';
 export * from './submission';
 export * from './submission';
 export * from './submissionWorkflow';

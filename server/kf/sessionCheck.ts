@@ -59,6 +59,15 @@ export function setKfSessionTokens(
 	req.session.kfNextCheck = Date.now() + KF_REVALIDATE_MS;
 }
 
+/** The tokens of this session, to hand to a session on another host. */
+export function getKfSessionTokens(req: Request) {
+	const { kfRefreshToken, kfSessionId } = req.session;
+	const refreshToken = kfRefreshToken
+		? decryptPayloadWithKeyInfo<{ t: string }>(kfRefreshToken)?.data.t
+		: undefined;
+	return { refreshToken, kfSessionId };
+}
+
 // In-process single-flight: collapse concurrent checks for the same session
 // (e.g. a page firing many parallel requests) into one introspection call.
 const inFlight = new Map<string, Promise<boolean>>();
@@ -87,7 +96,7 @@ async function doCheck(req: Request, res: Response): Promise<boolean> {
 	const decrypted = decryptPayloadWithKeyInfo<{ t: string }>(session.kfRefreshToken ?? '');
 	const refreshToken = decrypted?.data.t;
 	if (!refreshToken) {
-		teardown(req, res);
+		await teardown(req, res);
 		return false;
 	}
 	try {
@@ -95,7 +104,7 @@ async function doCheck(req: Request, res: Response): Promise<boolean> {
 		// `active` goes false on revoke/expire; `sid` is nulled when the backing
 		// session is gone. Either means the kf-auth session no longer exists.
 		if (!active || !sid) {
-			teardown(req, res);
+			await teardown(req, res);
 			return false;
 		}
 	} catch {
@@ -110,12 +119,12 @@ async function doCheck(req: Request, res: Response): Promise<boolean> {
 	return true;
 }
 
-function teardown(req: Request, res: Response): void {
+async function teardown(req: Request, res: Response): Promise<void> {
 	// logout() clears req.user and flips the pp-lic CDN marker to logged-out.
 	// req.user being cleared means subsequent requests skip the check entirely
 	// (the middleware only runs when req.user is set).
 	try {
-		logout(req, res);
+		await logout(req, res);
 	} catch {
 		/* best-effort */
 	}

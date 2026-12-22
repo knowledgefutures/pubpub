@@ -192,6 +192,9 @@ export const convertResizeUrlToFastlyUrl = (url: string): string => {
 	return assetsUrl;
 };
 
+const percentEncode = (char: string) =>
+	`%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`;
+
 /**
  * Replaces all legacy resize.pubpub.org and resize-v3.pubpub.org URLs in an
  * HTML string with Fastly IO equivalents, preserving the original resize
@@ -206,7 +209,8 @@ export const normalizeResizeUrlsInHtml = (html: string): string => {
 	// Match resize.pubpub.org Thumbor URLs
 	const v1Pattern = /https:\/\/resize\.pubpub\.org\/[^\s"'<>]+/g;
 
-	return html
-		.replace(v3Pattern, (match) => convertResizeUrlToFastlyUrl(match))
-		.replace(v1Pattern, (match) => convertResizeUrlToFastlyUrl(match));
+	const convert = (match: string) =>
+		convertResizeUrlToFastlyUrl(match).replace(/[\s"'<>`()\\]/g, percentEncode);
+
+	return html.replace(v3Pattern, convert).replace(v1Pattern, convert);
 };

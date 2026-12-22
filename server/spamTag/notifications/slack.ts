@@ -1,6 +1,7 @@
 import type { BanReason, UserSpamTagFields } from 'types';
 
 import { env } from 'server/env';
+import { mrkdwn } from 'server/utils/mrkdwn';
 import { postToSlack } from 'server/utils/slack';
 
 import {
@@ -23,12 +24,12 @@ export const postToSlackAboutSuspiciousUpload = async (opts: SuspiciousUploadSla
 		icon_emoji: ':warning:',
 		attachments: [
 			{
-				fallback: `Suspicious upload by ${userName}: ${uploadKey}`,
+				fallback: mrkdwn`Suspicious upload by ${userName}: ${uploadKey}`,
 				pretext: 'Suspicious upload detected (scam keywords in filename)',
 				color: 'warning',
 				fields: [
-					{ title: 'User', value: userName },
-					{ title: 'Object key', value: uploadKey },
+					{ title: 'User', value: mrkdwn`${userName}` },
+					{ title: 'Object key', value: mrkdwn`${uploadKey}` },
 				],
 				actions: [
 					{
@@ -62,8 +63,8 @@ export const postToSlackAboutUserBan = async (opts: UserBanSlackOptions) => {
 	const reasonText = buildReasonText(reason);
 	const byText = actorName ? ` by ${actorName}` : '';
 	const reasonSuffix = reasonText ? ` -- ${reasonText}` : '';
-	const headline = `*<${profileUrl}|${userName}>* banned${byText}${reasonSuffix}`;
-	const fallback = `${userName} banned${byText}${reasonSuffix}`;
+	const headline = mrkdwn`*<${profileUrl}|${userName}>* banned${byText}${reasonSuffix}`;
+	const fallback = mrkdwn`${userName} banned${byText}${reasonSuffix}`;
 
 	const headerSection: Record<string, any> = {
 		type: 'section',
@@ -114,8 +115,8 @@ export const postToSlackAboutUserLifted = async (opts: UserLiftedSlackOptions) =
 	const { userName, userSlug, actorName } = opts;
 	const profileUrl = getUserProfileUrl(userSlug);
 	const byText = actorName ? ` by ${actorName}` : '';
-	const headline = `*<${profileUrl}|${userName}>* restriction lifted${byText}`;
-	const fallback = `${userName} restriction lifted${byText}`;
+	const headline = mrkdwn`*<${profileUrl}|${userName}>* restriction lifted${byText}`;
+	const fallback = mrkdwn`${userName} restriction lifted${byText}`;
 	await postToSlack({
 		icon_emoji: ':white_check_mark:',
 		text: fallback,
@@ -154,8 +155,8 @@ export const postToSlackAboutNewUserSpamTag = async (opts: NewSpamTagSlackOption
 	const profileUrl = getUserProfileUrl(userSlug);
 	const dashUrl = getSpamDashUrl(userName);
 	const scorePart = spamScore != null ? ` (score: ${spamScore})` : '';
-	const headline = `New spam tag for *<${profileUrl}|${userName}>*${scorePart}`;
-	const fallback = `New spam tag: ${userName}${scorePart}`;
+	const headline = mrkdwn`New spam tag for *<${profileUrl}|${userName}>*${scorePart}`;
+	const fallback = mrkdwn`New spam tag: ${userName}${scorePart}`;
 	await postToSlack({
 		icon_emoji: ':mag:',
 		text: fallback,
@@ -204,10 +205,8 @@ export const postToSlackAboutCommunityFlag = async (opts: CommunityFlagSlackOpti
 	const reasonLabel = reason.replace(/-/g, ' ');
 	const extraReason = reasonText ? `: ${reasonText}` : '';
 
-	const headline =
-		`*<${profileUrl}|${userName}>* banned by ${actorName} in *${communitySubdomain}*` +
-		`\nReason: ${reasonLabel}${extraReason}`;
-	const fallback = `${userName} banned by ${actorName} in ${communitySubdomain} for ${reasonLabel}`;
+	const headline = mrkdwn`*<${profileUrl}|${userName}>* banned by ${actorName} in *${communitySubdomain}*\nReason: ${reasonLabel}${extraReason}`;
+	const fallback = mrkdwn`${userName} banned by ${actorName} in ${communitySubdomain} for ${reasonLabel}`;
 
 	await postToSlack({
 		icon_emoji: ':triangular_flag_on_post:',
@@ -248,10 +247,8 @@ export const postToSlackAboutCommunityFlagRetracted = async (opts: CommunityFlag
 	const reasonLabel = reason.replace(/-/g, ' ');
 	const extraReason = reasonText ? `: ${reasonText}` : '';
 
-	const headline =
-		`*<${profileUrl}|${userName}>* ban retracted by ${actorName} in *${communitySubdomain}*` +
-		`\nOriginal reason: ${reasonLabel}${extraReason}`;
-	const fallback = `${userName} ban retracted by ${actorName} in ${communitySubdomain}`;
+	const headline = mrkdwn`*<${profileUrl}|${userName}>* ban retracted by ${actorName} in *${communitySubdomain}*\nOriginal reason: ${reasonLabel}${extraReason}`;
+	const fallback = mrkdwn`${userName} ban retracted by ${actorName} in ${communitySubdomain}`;
 
 	await postToSlack({
 		icon_emoji: ':triangular_flag_on_post:',

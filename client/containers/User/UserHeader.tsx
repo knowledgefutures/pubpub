@@ -9,8 +9,10 @@ import PropTypes from 'prop-types';
 import Avatar from 'components/Avatar/Avatar';
 import Icon from 'components/Icon/Icon';
 import SpamStatusMenu from 'components/SpamStatusMenu';
+import { accountPageUrl } from 'utils/canonicalUrls';
 import { usePageContext } from 'utils/hooks';
 import { normalizeOrcid } from 'utils/orcid';
+import { safeHref } from 'utils/safeUrls';
 
 import './userHeader.scss';
 
@@ -51,7 +53,7 @@ const UserHeader = function (props) {
 		{
 			value: props.userData.website,
 			icon: 'link' as const,
-			url: props.userData.website,
+			url: safeHref(props.userData.website) ?? '',
 		},
 		{
 			value: orcid as string,
@@ -113,7 +115,7 @@ const UserHeader = function (props) {
 				{props.isUser && (
 					<div>
 						<a
-							href={`/user/${props.userData.slug}/edit`}
+							href={accountPageUrl(`/user/${props.userData.slug}/edit`)}
 							className={`${Classes.BUTTON} ${Classes.INTENT_PRIMARY}`}
 						>
 							Edit Profile
@@ -136,6 +138,13 @@ const UserHeader = function (props) {
 				</h1>
 				{props.userData.title && <div className="title">{props.userData.title}</div>}
 				{props.userData.bio && <div className="bio">{props.userData.bio}</div>}
+				{loginData.isStaff && !isSuperAdmin && (
+					<SpamStatusMenu
+						userId={props.userData.id}
+						userSlug={props.userData.slug}
+						small={false}
+					/>
+				)}
 				{isSuperAdmin && (
 					<Callout
 						intent={spamStatus === 'confirmed-spam' ? 'danger' : 'none'}
@@ -149,6 +158,7 @@ const UserHeader = function (props) {
 							</span>
 							<SpamStatusMenu
 								userId={props.userData.id}
+								userSlug={props.userData.slug}
 								currentStatus={spamStatus}
 								onStatusChanged={handleSpamStatusChanged}
 								small={false}
@@ -166,7 +176,9 @@ const UserHeader = function (props) {
 						This page is not visible to other users. This user is not affiliated with
 						any approved community.{' '}
 						<a
-							href={`/superadmin/spamUsers?q=${encodeURIComponent(props.userData.slug)}`}
+							href={accountPageUrl(
+								`/superadmin/spamUsers?q=${encodeURIComponent(props.userData.slug)}`,
+							)}
 						>
 							View in super admin dashboard
 						</a>

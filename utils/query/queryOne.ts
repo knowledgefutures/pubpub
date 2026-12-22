@@ -5,6 +5,7 @@ import type { ModelCtor } from 'sequelize-typescript';
 
 import { z } from 'zod';
 
+import { withAccessHashes } from 'server/utils/accessHashes';
 import { NotFoundError } from 'server/utils/errors';
 import { ensureUserIsCommunityAdmin } from 'utils/ensureUserIsCommunityAdmin';
 
@@ -63,7 +64,7 @@ export const queryOne =
 				...(modelHasCommunityId && { communityId: community.id }),
 				...where,
 			},
-			...(attributes && { attributes }),
+			attributes: attributes ?? withAccessHashes(model),
 			include: [...defaultIncludes, ...includes],
 		})) as InstanceType<M>;
 

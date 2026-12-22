@@ -12,6 +12,7 @@ import { pubUrl } from 'utils/canonicalUrls';
 import { datesAreSameCalendarDate, formatDate, timeAgoBaseProps } from 'utils/dates';
 import { usePageContext } from 'utils/hooks';
 import { getPubLatestReleasedDate } from 'utils/pub/pubDates';
+import { sanitizeRichHtml } from 'utils/sanitizeHtml';
 
 import './pubHistoricalNotice.scss';
 
@@ -100,7 +101,7 @@ const PubHistoricalNotice = (props: Props) => {
 								<div
 									className={classNames('note', !noteText && 'empty')}
 									dangerouslySetInnerHTML={{
-										__html: noteText || 'No Release Note',
+										__html: sanitizeRichHtml(noteText) || 'No Release Note',
 									}}
 								/>
 							</div>

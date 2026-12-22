@@ -3,6 +3,7 @@ import type { UserSubscription, UserSubscriptionStatus, UserSubscriptionTarget }
 import { useState } from 'react';
 
 import { apiFetch } from 'client/utils/apiFetch';
+import { usePageContext } from 'utils/hooks';
 
 export type SubscriptionStateOptions = {
 	target: UserSubscriptionTarget;
@@ -20,6 +21,7 @@ const getSubscriptionStatus = (subscription: null | UserSubscription) => {
 
 export const useSubscriptionState = (options: SubscriptionStateOptions) => {
 	const { subscription, parentSubscription = null, target, onUpdateSubscription } = options;
+	const { locationData } = usePageContext();
 	const [isLoading, setIsLoading] = useState(false);
 	const status = getSubscriptionStatus(subscription);
 	const parentStatus = getSubscriptionStatus(parentSubscription);
@@ -30,6 +32,7 @@ export const useSubscriptionState = (options: SubscriptionStateOptions) => {
 			onUpdateSubscription(
 				await apiFetch.put('/api/pubs/subscriptions', {
 					pubId: target.pubId,
+					accessHash: locationData.query.access,
 					status: nextStatus,
 				}),
 			);

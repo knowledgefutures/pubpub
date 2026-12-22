@@ -97,8 +97,9 @@ describe('GET /api/exports/:workerTaskId/download', () => {
 		const agent = await login();
 		const res = await agent.get(download(accountTask)).expect(302);
 		expect(res.headers.location).toEqual(
-			`/login?redirect=${encodeURIComponent(download(accountTask))}`,
+			`/login?redirect=${encodeURIComponent(`${download(accountTask)}?login=1`)}`,
 		);
+		await agent.get(`${download(accountTask)}?login=1`).expect(401);
 		expect(presign).not.toHaveBeenCalled();
 	});
 

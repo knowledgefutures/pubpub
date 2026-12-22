@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 
-import linkifyHtml from 'linkify-html';
+import { renderNoteHtml } from 'utils/noteHtml';
 
 import './pubNoteContent.scss';
 
@@ -11,18 +11,12 @@ type Props = {
 
 const PubNoteContent = React.forwardRef((props: Props, ref: React.Ref<any>) => {
 	const { structured = '', unstructured = '' } = props;
-	const linkedStructured = useMemo(() => linkifyHtml(structured), [structured]);
-	const linkedUnstructured = useMemo(() => linkifyHtml(unstructured), [unstructured]);
+	const linkedStructured = useMemo(() => renderNoteHtml(structured), [structured]);
+	const linkedUnstructured = useMemo(() => renderNoteHtml(unstructured), [unstructured]);
 	return (
 		<span ref={ref} className="pub-note-content-component">
-			<span
-				dangerouslySetInnerHTML={{ __html: (linkedStructured || '').split('\n').join('') }}
-			/>
-			<span
-				dangerouslySetInnerHTML={{
-					__html: (linkedUnstructured || '').split('\n').join(''),
-				}}
-			/>
+			<span dangerouslySetInnerHTML={{ __html: linkedStructured }} />
+			<span dangerouslySetInnerHTML={{ __html: linkedUnstructured }} />
 		</span>
 	);
 });

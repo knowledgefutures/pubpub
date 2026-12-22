@@ -20,7 +20,9 @@ export const kfSessionCheckMiddleware = () => {
 		if (!req.user) return next();
 
 		try {
-			await checkKfSession(req, res);
+			const isValid = await checkKfSession(req, res);
+			// Concurrent requests share one check, which only logs out the first.
+			if (!isValid) req.user = undefined;
 		} catch {
 			// Never block a request on a revalidation hiccup — retry next time.
 		}

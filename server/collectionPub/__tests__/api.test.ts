@@ -42,6 +42,19 @@ const models = modelize`
 			title: "Just a tag innit"
 			kind: "tag"
 		}
+		Collection privateWithPubs {
+			isPublic: false
+			Member {
+				permissions: "view"
+				User privateMember {}
+			}
+			CollectionPub {
+				rank: "a"
+				Pub pubInPrivate {
+					Release {}
+				}
+			}
+		}
 		Collection hasPubs {
 			Member {
 				permissions: "view"
@@ -95,10 +108,22 @@ it('gets a list of pubs in a collection', async () => {
 		.query({ collectionId: hasPubs.id, communityId: community.id })
 		.expect(200);
 	expect(pubs.map((pub) => pub.id)).toEqual([pub1.id, pub2.id]);
-	expect(pubs.map((pub) => [pub.viewHash, pub.editHash])).toEqual([
-		[null, null],
-		[null, null],
-	]);
+	expect(pubs.some((pub) => pub.viewHash || pub.editHash)).toBe(false);
+});
+
+it('uses the collection to decide which Pubs to list', async () => {
+	const { anotherAdmin, otherCommunity, hasPubs, privateWithPubs, privateMember, pub1, pub2 } =
+		models;
+	const list = async (user, collection) => {
+		const { body } = await (await login(user))
+			.get('/api/collectionPubs')
+			.query({ collectionId: collection.id, communityId: otherCommunity.id })
+			.expect(200);
+		return body.map((pub) => pub.id);
+	};
+	expect(await list(anotherAdmin, hasPubs)).toEqual([pub1.id, pub2.id]);
+	expect(await list(anotherAdmin, privateWithPubs)).toEqual([]);
+	expect(await list(privateMember, privateWithPubs)).toEqual([models.pubInPrivate.id]);
 });
 
 it('lists unreleased Pubs for users with relevant membership', async () => {

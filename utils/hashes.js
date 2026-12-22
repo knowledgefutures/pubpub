@@ -1,10 +1,18 @@
+const possible = 'abcdefghijklmnopqrstuvwxyz0123456789';
+const maxByte = 256 - (256 % possible.length);
+
 export const generateHash = (length) => {
 	const tokenLength = length || 32;
-	const possible = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 	let hash = '';
-	for (let index = 0; index < tokenLength; index += 1) {
-		hash += possible.charAt(Math.floor(Math.random() * possible.length));
+	while (hash.length < tokenLength) {
+		for (const byte of globalThis.crypto.getRandomValues(new Uint8Array(tokenLength))) {
+			if (byte < maxByte && hash.length < tokenLength) {
+				hash += possible[byte % possible.length];
+			}
+		}
 	}
 	return hash;
 };
+
+export const generateAccessHash = () => generateHash(20);

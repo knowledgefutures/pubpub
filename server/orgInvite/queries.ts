@@ -1,11 +1,13 @@
 import { Community, Org, OrgInvite, OrgMember, User } from 'server/models';
 import { isUserOrgAdmin, moveCommunityToOrg as moveCommunity } from 'server/org/queries';
+import { isCommunitySessionBy } from 'server/requestLimits';
 import { getScope } from 'server/utils/queryHelpers';
 
 type Actor = { id: string; isSuperAdmin: boolean };
 
+/** On a community's host, a person acts for that community and not for an org */
 export const canAdminOrg = async (actor: Actor, orgId: string) =>
-	actor.isSuperAdmin || isUserOrgAdmin(actor.id, orgId);
+	!isCommunitySessionBy(actor.id) && (actor.isSuperAdmin || isUserOrgAdmin(actor.id, orgId));
 
 /** Community admin, including an admin level inherited from the owning org */
 export const canAdminCommunity = async (actor: Actor, communityId: string) => {
@@ -85,6 +87,9 @@ export const getPendingInvitesForOrg = async (orgId: string) => {
 /** Orgs the user can move a community into without asking: those they admin */
 export const getOrgsUserAdmins = async (actor: Actor) => {
 	const attributes = ['id', 'slug', 'title', 'avatar'];
+	if (isCommunitySessionBy(actor.id)) {
+		return [];
+	}
 	if (actor.isSuperAdmin) {
 		return Org.findAll({ attributes, order: [['title', 'ASC']] });
 	}

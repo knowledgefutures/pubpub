@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { mainSiteUrl } from 'utils/canonicalUrls';
+
 const PrivacyPolicy = function () {
 	return (
 		<div>
@@ -147,8 +149,9 @@ const PrivacyPolicy = function () {
 				browsers will tell you how to prevent your computer from accepting new cookies, how
 				to have the browser notify you when you receive a new cookie, or how to disable
 				cookies altogether. Separately, you may opt out of our non-essential cookies by
-				following this <a href="/legal/settings">link</a>. Visitors to our Site who disable
-				cookies will not be able to browse certain areas of the Site or use the Service.
+				following this <a href={mainSiteUrl('/legal/settings')}>link</a>. Visitors to our
+				Site who disable cookies will not be able to browse certain areas of the Site or use
+				the Service.
 			</p>
 			<h6>2.2.2.3 Other Websites</h6>
 

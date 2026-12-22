@@ -5,20 +5,16 @@ import queryString, { type ParsedQuery } from 'query-string';
 
 import { Community, Pub, Release } from 'server/models';
 import { handleErrors } from 'server/utils/errors';
+import { redirectUncached } from 'server/utils/redirectUncached';
 import { hostIsValid } from 'server/utils/routes';
-import { isDuqDuq } from 'utils/environment';
 
 export const router = Router();
 
 const getParams = (req) => {
-	const hostname = isDuqDuq()
-		? `https://${req.hostname.replace('pubpub.org', 'duqduq.org')}`
-		: `https://${req.hostname}`;
 	return {
 		slug: req.params.slug.toLowerCase(),
 		versionNumber: req.params.versionNumber,
 		manageMode: req.params.manageMode,
-		domain: req.headers.localhost ? `http://${req.headers.localhost}` : hostname,
 	};
 };
 
@@ -38,7 +34,10 @@ router.get('/pub/:slug', async (req, res, next) => {
 			const newDomain = pubData.community.domain
 				? pubData.community.domain
 				: `${pubData.community.subdomain}.pubpub.org`;
-			return res.redirect(`https://${newDomain}/pub/${req.params.slug.replace(/_/gi, '-')}`);
+			return redirectUncached(
+				res,
+				`https://${newDomain}/pub/${req.params.slug.replace(/_/gi, '-')}`,
+			);
 		}
 		return next();
 	} catch (err) {
@@ -52,8 +51,8 @@ router.get('/pub/:slug', async (req, res, next) => {
 		return next();
 	}
 	try {
-		const { slug, domain } = getParams(req);
-		const prefix = `${domain}/pub/${slug}`;
+		const { slug } = getParams(req);
+		const prefix = `/pub/${slug}`;
 		const pubData = await Pub.findOne({
 			where: { slug },
 			attributes: ['id'],
@@ -86,8 +85,8 @@ router.get(
 			return next();
 		}
 		try {
-			const { slug, domain, versionNumber } = getParams(req);
-			const prefix = `${domain}/pub/${slug}`;
+			const { slug, versionNumber } = getParams(req);
+			const prefix = `/pub/${slug}`;
 			const pubData = await Pub.findOne({
 				where: { slug },
 				attributes: ['id', 'slug', 'viewHash', 'editHash'],
@@ -118,9 +117,9 @@ router.get(['/pub/:slug/manage/', '/pub/:slug/manage/:manageMode'], async (req, 
 		return next();
 	}
 	try {
-		const { slug, domain, manageMode } = getParams(req);
+		const { slug, manageMode } = getParams(req);
 		const modeString = manageMode ? `/${manageMode}` : '';
-		return res.redirect(`${domain}/dash/pub/${slug}/settings${modeString}`);
+		return res.redirect(`/dash/pub/${slug}/settings${modeString}`);
 	} catch (err) {
 		return handleErrors(req, res, next)(err);
 	}

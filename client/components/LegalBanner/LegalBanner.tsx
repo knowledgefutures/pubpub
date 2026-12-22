@@ -8,6 +8,7 @@ import { useEffectOnce } from 'react-use';
 
 import { shouldShowGdprBanner, updateGdprConsent } from 'client/utils/legal/gdprConsent';
 import { markTosUpdateSeen, shouldShowTosUpdate } from 'client/utils/legal/tosUpdate';
+import { mainSiteUrl } from 'utils/canonicalUrls';
 import { usePageContext } from 'utils/hooks';
 
 import { dismissUserDismissable } from '../../utils/userDismissable';
@@ -72,7 +73,8 @@ const banners: Banner[] = [
 						We don't allow communities to share personal data or sell or share this data
 						with anyone else.
 					</b>
-					. Visit your <a href="/legal/settings">privacy settings</a> to learn more.
+					. Visit your <a href={mainSiteUrl('/legal/settings')}>privacy settings</a> to
+					learn more.
 				</p>
 			);
 		},

@@ -4,6 +4,7 @@
  * handled by JSDom, but there are some edge cases.
  */
 
+process.env.APP_URL = 'https://www.pubpub.org';
 
 
 if (typeof document !== 'undefined') {

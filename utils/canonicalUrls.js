@@ -3,7 +3,7 @@
 /** Utilities for providing canonical URLs for different entities */
 import queryString from 'query-string';
 
-import { isDuqDuq, isQubQub } from 'utils/environment';
+import { isDuqDuq, isProd, isQubQub } from 'utils/environment';
 
 export const profileUrl = (userSlug) => `/user/${userSlug}`;
 
@@ -11,6 +11,23 @@ export const isArchiving = () =>
 	'window' in globalThis &&
 	// @ts-expect-error - window.__pubpub_pageContextProps__ is not typed
 	window.__pubpub_pageContextProps__.locationData.queryString.includes('pubpubArchiveBot');
+
+/**
+ * The URL of a page on PubPub's own site, which is the current host in development.
+ * @param {string} path
+ */
+export const mainSiteUrl = (path) => {
+	if (isDuqDuq()) {
+		return `https://www.duqduq.org${path}`;
+	}
+	return isProd() ? `https://www.pubpub.org${path}` : path;
+};
+
+/**
+ * The URL of a page about someone's account. It logs them in on PubPub's own site first, if needed.
+ * @param {string} path
+ */
+export const accountPageUrl = (path) => mainSiteUrl(`/login?redirect=${encodeURIComponent(path)}`);
 
 /**
  * Returns the canonical URL for a community.

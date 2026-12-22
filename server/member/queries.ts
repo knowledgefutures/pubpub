@@ -5,6 +5,7 @@ import { Op } from 'sequelize';
 
 import { CollectionPub, Member } from 'server/models';
 import { getInheritedCommunityMember } from 'server/orgMember/queries';
+import { ForbiddenError } from 'server/utils/errors';
 import { getMemberDataById } from 'server/utils/queryHelpers';
 import { expect } from 'utils/assert';
 
@@ -64,6 +65,11 @@ export const updateMember = async (options: UpdateMemberOptions) => {
 		value: { permissions, subscribedToActivityDigest },
 	} = options;
 	const existingMember = expect(await Member.findOne({ where: { id: memberId } }));
+	const isNewSubscription =
+		subscribedToActivityDigest && !existingMember.subscribedToActivityDigest;
+	if (isNewSubscription && existingMember.userId !== actorId) {
+		throw new ForbiddenError();
+	}
 	await existingMember.update({ permissions, subscribedToActivityDigest }, { actorId });
 	return existingMember;
 };

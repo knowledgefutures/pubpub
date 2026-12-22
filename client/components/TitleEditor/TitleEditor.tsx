@@ -1,9 +1,17 @@
-import React, { type ClipboardEvent, useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+	type ClipboardEvent,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from 'react';
 
 import classNames from 'classnames';
 import { useBeforeUnload } from 'react-use';
 
 import { ClientOnly } from 'components';
+import { sanitizeTitleHtml } from 'utils/sanitizeHtml';
 
 import {
 	isChildOf,
@@ -34,13 +42,17 @@ const commonProps = {
 
 export default function TitleEditor(props: Props) {
 	const {
-		initialValue,
+		initialValue: providedInitialValue,
 		onChange,
 		onInput,
 		isReadOnly = false,
 		maxLength = Infinity,
 		...restProps
 	} = props;
+	const initialValue = useMemo(
+		() => sanitizeTitleHtml(providedInitialValue),
+		[providedInitialValue],
+	);
 	const node = useRef<HTMLDivElement>(null);
 	const init = useRef(false);
 	const [focused, setFocused] = useState(false);
@@ -139,13 +151,13 @@ export default function TitleEditor(props: Props) {
 	useEffect(() => {
 		if (init.current) return;
 		if (node.current) {
-			node.current.innerHTML = initialValue ?? '';
+			node.current.innerHTML = initialValue;
 			init.current = true;
 		}
 	}, [initialValue, onChange]);
 
 	useBeforeUnload(
-		() => !isReadOnly && focused && node.current?.innerHTML !== initialValue,
+		() => !isReadOnly && focused && node.current?.innerHTML !== providedInitialValue,
 		'You have unsaved changes to this Pub. Are you sure you want to navigate away?',
 	);
 
@@ -155,7 +167,7 @@ export default function TitleEditor(props: Props) {
 			// We need to set contentEditable={true} during SSR, otherwise
 			// the hydrated editor will be unedtiable.
 			contentEditable={!isReadOnly}
-			dangerouslySetInnerHTML={{ __html: initialValue ?? '' }}
+			dangerouslySetInnerHTML={{ __html: initialValue }}
 		/>
 	);
 

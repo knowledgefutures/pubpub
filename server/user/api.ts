@@ -8,8 +8,7 @@ import { DISPOSABLE_EMAIL_MESSAGE, isDisposableEmail } from 'server/utils/dispos
 import { BadRequestError, NotFoundError } from 'server/utils/errors';
 import { handleHoneypotTriggered, isHoneypotFilled } from 'server/utils/honeypot';
 import { wrap } from 'server/wrap';
-import { getHashedUserId } from 'utils/caching/getHashedUserId';
-import { isDuqDuq, isProd } from 'utils/environment';
+import { setCacheCookie } from 'utils/caching/cacheCookie';
 
 import { Collection, Community, Member, Pub } from '../models';
 import { getPermissions } from './permissions';
@@ -88,15 +87,9 @@ router.post('/api/users', async (req, res) => {
 			return res.status(403).json(ACCOUNT_RESTRICTED_MESSAGE);
 		}
 		passport.authenticate('local')(req, res, () => {
-			const hashedUserId = getHashedUserId(newUser);
-			res.cookie('pp-lic', `pp-li-${hashedUserId}`, {
-				...(isProd() &&
-					req.hostname.indexOf('pubpub.org') > -1 && { domain: '.pubpub.org' }),
-				...(isDuqDuq() &&
-					req.hostname.indexOf('pubpub.org') > -1 && { domain: '.duqduq.org' }),
-				maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days to match login cookies
-			});
-			return res.status(201).json(newUser);
+			setCacheCookie(req, res, newUser);
+			const { hash, salt, ...userData } = newUser.toJSON();
+			return res.status(201).json(userData);
 		});
 	} catch (err) {
 		console.error('Error in postUser: ', err);

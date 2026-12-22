@@ -5,6 +5,7 @@
 	max-width: 350px;
 	padding: 10px;
 	word-wrap: break-word;
+	contain: paint;
 	p:last-child {
 		margin-bottom: 0;
 	}

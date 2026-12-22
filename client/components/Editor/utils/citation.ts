@@ -1,10 +1,10 @@
 export const getCitationInlineLabel = (citationNode) => {
 	const { count, citation, customLabel } = citationNode.attrs;
 	if (customLabel) {
-		return customLabel;
+		return String(customLabel);
 	}
 	if (citation && citation.inline) {
-		return citation.inline;
+		return String(citation.inline);
 	}
 	return `[${count}]`;
 };

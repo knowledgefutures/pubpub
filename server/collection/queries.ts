@@ -8,14 +8,15 @@ import {
 	CollectionAttribution,
 	Community,
 	includeUserModel,
+	Page,
 	WorkerTask,
 } from 'server/models';
 import { sanitizeLayoutBlocks } from 'server/page/sanitizePageHtml';
-import { PubPubError } from 'server/utils/errors';
+import { BadRequestError, PubPubError } from 'server/utils/errors';
 import { findAcceptableSlug, slugIsAvailable } from 'server/utils/slugs';
 import { expect } from 'utils/assert';
 import { normalizeMetadataToKind } from 'utils/collections/metadata';
-import { generateHash } from 'utils/hashes';
+import { generateAccessHash, generateHash } from 'utils/hashes';
 import { slugifyString } from 'utils/strings';
 
 export const generateDefaultCollectionLayout = (): CollectionLayout => {
@@ -37,6 +38,13 @@ export const generateDefaultCollectionLayout = (): CollectionLayout => {
 			},
 		],
 	};
+};
+
+const assertPageInCommunity = async (pageId: string, communityId?: string) => {
+	const page = await Page.findOne({ where: { id: pageId, communityId }, attributes: ['id'] });
+	if (!page) {
+		throw new BadRequestError(new Error('The page must belong to the same community'));
+	}
 };
 
 export const createCollection = async (
@@ -77,6 +85,9 @@ export const createCollection = async (
 			throw new PubPubError.ForbiddenSlugError(desiredSlug, slugStatus);
 		}
 	}
+	if (pageId) {
+		await assertPageInCommunity(pageId, communityId);
+	}
 	return Community.findOne({ where: { id: communityId } }).then(async (community) => {
 		const normalizedTitle = title.trim();
 		const collection = {
@@ -84,8 +95,8 @@ export const createCollection = async (
 			slug: await findAcceptableSlug(slug || slugifyString(title), communityId),
 			isRestricted,
 			isPublic,
-			viewHash: generateHash(8),
-			editHash: generateHash(8),
+			viewHash: generateAccessHash(),
+			editHash: generateAccessHash(),
 			communityId,
 			pageId,
 			doi,
@@ -119,6 +130,10 @@ export const updateCollection = async (
 			...filteredValues.layout,
 			blocks: sanitizeLayoutBlocks(filteredValues.layout.blocks),
 		};
+	}
+
+	if (filteredValues.pageId) {
+		await assertPageInCommunity(filteredValues.pageId, inputValues.communityId);
 	}
 
 	if (filteredValues.slug) {

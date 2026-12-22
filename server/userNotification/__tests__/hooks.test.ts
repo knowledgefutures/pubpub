@@ -2,7 +2,7 @@ import type { DocJson } from 'types';
 
 import { vi } from 'vitest';
 
-import { ActivityItem, UserNotification } from 'server/models';
+import { ActivityItem, Pub, User, UserNotification } from 'server/models';
 import { createThreadComment } from 'server/threadComment/queries';
 import { finishDeferredTasks } from 'server/utils/deferred';
 import { transporter } from 'server/utils/email/transport';
@@ -224,6 +224,26 @@ describe('UserNotifications created when ActivityItems are created', () => {
 
 		// sends one email
 		expect(transporter.sendMail).toHaveBeenCalledTimes(1);
+	});
+
+	it('writes the names and titles in the email as text', async () => {
+		const { chattyUser, publicThread, pub } = models;
+		await User.update({ fullName: 'A <u>B</u>' }, { where: { id: chattyUser.id } });
+		await Pub.update(
+			{ htmlTitle: '<i>C</i> <a href="https://example.com">D</a>' },
+			{ where: { id: pub.id } },
+		);
+		await createThreadComment({
+			text: 'Hello again',
+			threadId: publicThread.id,
+			userId: chattyUser.id,
+			content: {} as DocJson,
+		});
+		await finishDeferredTasks();
+		expect(transporter.sendMail).toHaveBeenCalledTimes(1);
+		const { html } = vi.mocked(transporter.sendMail).mock.calls[0][0] as { html: string };
+		expect(html).toContain('A &lt;u&gt;B&lt;/u&gt; added');
+		expect(html).toContain('<i>C</i> D</a>');
 	});
 
 	it('creates the right notifications for a members-only Review ThreadComment and does not send emails', async () => {

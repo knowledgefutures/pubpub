@@ -1,5 +1,3 @@
-import { expect } from 'utils/assert';
-
 import { stripAccessHashes } from './stripAccessHashes';
 
 const isCommunityMember = (memberData, pub) =>
@@ -7,36 +5,29 @@ const isCommunityMember = (memberData, pub) =>
 
 const isCollectionMember = (memberData, pub) =>
 	memberData.some((member) =>
-		expect(pub.collectionPubs).some(
+		pub.collectionPubs?.some(
 			(collectionPub) => member.collectionId === collectionPub.collectionId,
 		),
 	);
 
 const isPubMember = (memberData, pub) => memberData.some((member) => member.pubId === pub.id);
 
-const canViewPubEdge = (initialData, pubEdge) => {
-	const {
-		scopeData: {
-			memberData,
-			elements: { activeCommunity },
-		},
-	} = initialData;
-	const { pub, targetPub } = pubEdge;
-	if (!pub && !targetPub) {
+const canViewPubInEdge = (initialData, pub) => {
+	if (!pub || pub.releases?.length > 0) {
 		return true;
 	}
-	const pubToInspect = expect(targetPub || pub);
-	if (pubToInspect.communityId === activeCommunity.id) {
-		if (
-			isPubMember(memberData, pubToInspect) ||
-			isCollectionMember(memberData, pubToInspect) ||
-			isCommunityMember(memberData, pubToInspect)
-		) {
-			return true;
-		}
-	}
-	return pubToInspect.releases && pubToInspect.releases.length > 0;
+	const { memberData = [], elements, activePermissions } = initialData.scopeData;
+	return (
+		!!activePermissions.isSuperAdmin ||
+		(pub.communityId === elements?.activeCommunity.id &&
+			(isPubMember(memberData, pub) ||
+				isCollectionMember(memberData, pub) ||
+				isCommunityMember(memberData, pub)))
+	);
 };
+
+const canViewPubEdge = (initialData, { pub, targetPub }) =>
+	canViewPubInEdge(initialData, pub) && canViewPubInEdge(initialData, targetPub);
 
 const stripValuesFromPub = (pub) => {
 	if (pub) {

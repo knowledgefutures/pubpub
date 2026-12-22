@@ -4,6 +4,7 @@ import { Op } from 'sequelize';
 
 import { Community, includeUserModel, Member } from 'server/models';
 import { isInheritedCommunityAdmin } from 'server/orgMember/queries';
+import { assertRequestCanUseCommunity, isStaffVisitBy } from 'server/requestLimits';
 import { ForbiddenError } from 'server/utils/errors';
 
 import { expect } from './assert';
@@ -69,7 +70,9 @@ export const ensureUserIsCommunityAdmin = async (
 	}
 
 	if ('id' in req) {
-		if (req.user.isSuperAdmin) {
+		await assertRequestCanUseCommunity(req.user.id, req.id);
+
+		if (req.user.isSuperAdmin || isStaffVisitBy(req.user.id, req.id)) {
 			return expect(await Community.findByPk(req.id));
 		}
 
@@ -102,6 +105,11 @@ export const ensureUserIsCommunityAdmin = async (
 		return expect(await findCommunityByDomain(domainOrSubmdomain));
 	}
 
+	const community = await findCommunityByDomain(domainOrSubmdomain);
+	if (community && isStaffVisitBy(req.user.id, community.id)) {
+		return community;
+	}
+
 	const autherMember = await Member.findOne({
 		include: [
 			includeUserModel({ as: 'user', required: true }),
@@ -132,7 +140,6 @@ export const ensureUserIsCommunityAdmin = async (
 	});
 
 	if (!autherMember) {
-		const community = await findCommunityByDomain(domainOrSubmdomain);
 		if (community && (await isInheritedCommunityAdmin(req.user.id, community))) {
 			req.user.isAdminOfThisCommunity = true;
 			return community;

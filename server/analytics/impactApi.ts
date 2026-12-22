@@ -465,8 +465,7 @@ router.get('/api/analytics-impact', async (req, res, next) => {
 		}
 
 		const initialData = await getInitialData(req, { isDashboard: true });
-		const { canView } = initialData.scopeData.activePermissions;
-		if (!canView) {
+		if (!initialData.scopeData.activePermissions.canViewCommunity) {
 			throw new ForbiddenError();
 		}
 

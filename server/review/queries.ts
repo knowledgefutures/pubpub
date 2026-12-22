@@ -4,6 +4,7 @@ import uuidv4 from 'uuid/v4';
 
 import { Pub, ReviewNew, Thread, Visibility } from 'server/models';
 import { createReviewer } from 'server/reviewer/queries';
+import { assertDocRenders } from 'server/utils/assertDocRenders';
 import { getLatestKeyInPubDraft } from 'server/utils/firebaseAdmin';
 import { expect } from 'utils/assert';
 
@@ -37,6 +38,8 @@ export const createReview = async ({
 	reviewerName,
 	userData,
 }: CreateReviewOptions) => {
+	assertDocRenders(reviewContent);
+	assertDocRenders(content);
 	const userId = userData?.id || null;
 	const reviews = await ReviewNew.findAll({
 		where: {

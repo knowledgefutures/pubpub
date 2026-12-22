@@ -82,7 +82,7 @@ describe('/api/login (kf-auth handshake)', () => {
 			expect(res.headers.deprecation).toBe('true');
 			expect(res.headers.sunset).toBeTruthy();
 			const cookies = (res.headers['set-cookie'] as unknown as string[]) ?? [];
-			expect(cookies.some((c) => c.startsWith('connect.sid='))).toBe(true);
+			expect(cookies.some((c) => c.startsWith('pubpub-session='))).toBe(true);
 			expect(cookies.some((c) => c.startsWith('pp-lic='))).toBe(true);
 
 			const call = fetchSpy.mock.calls.find(([u]) => String(u).endsWith(ENDPOINT));

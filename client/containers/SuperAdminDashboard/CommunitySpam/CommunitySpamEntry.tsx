@@ -7,6 +7,7 @@ import { ButtonGroup, type Intent, Tag } from '@blueprintjs/core';
 import { communityUrl } from 'utils/canonicalUrls';
 import { formatDate } from 'utils/dates';
 
+import { StaffVisitButton } from '../StaffVisit';
 import MarkSpamStatusButton from './MarkSpamStatusButton';
 
 import './communitySpamEntry.scss';
@@ -125,7 +126,10 @@ const CommunitySpamEntry = (props: Props) => {
 					<Tag intent={getIntentForSpamScore(spamScore)}>Spam score: {spamScore}</Tag>
 					<Tag minimal>Created: {formatDate(createdAt)}</Tag>
 				</div>
-				<div className="actions">{renderActions()}</div>
+				<div className="actions">
+					<StaffVisitButton subdomain={community.subdomain} />
+					{renderActions()}
+				</div>
 			</div>
 		</div>
 	);

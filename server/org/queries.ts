@@ -13,6 +13,7 @@ import {
 	SpamTag,
 	User,
 } from 'server/models';
+import { isTokenRequestBy } from 'server/requestLimits';
 
 export const getOrgBySlug = async (slug: string) => {
 	return Org.findOne({ where: { slug } });
@@ -262,12 +263,18 @@ export const removeOrgMember = async (orgId: string, userId: string) => {
 
 /** Check whether a user is a member of an org, at any level */
 export const isUserOrgMember = async (userId: string, orgId: string): Promise<boolean> => {
+	if (isTokenRequestBy(userId)) {
+		return false;
+	}
 	const count = await OrgMember.count({ where: { orgId, userId } });
 	return count > 0;
 };
 
 /** Check whether a user is an admin of an org: admins manage the org itself */
 export const isUserOrgAdmin = async (userId: string, orgId: string): Promise<boolean> => {
+	if (isTokenRequestBy(userId)) {
+		return false;
+	}
 	const count = await OrgMember.count({ where: { orgId, userId, permissions: 'admin' } });
 	return count > 0;
 };

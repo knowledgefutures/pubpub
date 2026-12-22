@@ -62,6 +62,7 @@ describe('public fetcher', () => {
 	let server: http.Server;
 	let base: string;
 	const hits: string[] = [];
+	const closed: string[] = [];
 
 	beforeAll(async () => {
 		server = http.createServer((req, res) => {
@@ -75,6 +76,19 @@ describe('public fetcher', () => {
 			} else if (req.url?.startsWith('/loop')) {
 				res.writeHead(302, { location: `/loop${hits.length}` });
 				res.end();
+			} else if (req.url === '/endless') {
+				const timer = setInterval(() => res.write(Buffer.alloc(1024)), 1);
+				res.on('close', () => {
+					clearInterval(timer);
+					closed.push('/endless');
+				});
+			} else if (req.url === '/stalled') {
+				res.write('a');
+			} else if (req.url === '/cut-off') {
+				res.writeHead(200, { 'content-length': '10' });
+				res.write('a', () => res.destroy());
+			} else if (req.url === '/agent') {
+				res.end(req.headers['user-agent']);
 			} else if (req.url === '/big') {
 				res.end(Buffer.alloc(2048));
 			} else {
@@ -107,6 +121,31 @@ describe('public fetcher', () => {
 	it('follows a redirect to an allowed address', async () => {
 		const response = await fetcher.fetchPublicUrl(`${base}/to-ok`);
 		expect(await response.text()).toBe('ok');
+		expect(response.url).toBe(`${base}/ok`);
+	});
+
+	it('says who is asking unless the caller does', async () => {
+		const agentFor = async (headers?: Record<string, string>) =>
+			(await fetcher.fetchPublicUrl(`${base}/agent`, { headers })).text();
+		expect(await agentFor()).toBe('PubPub (+https://pubpub.org)');
+		expect(await agentFor({ 'User-Agent': 'Mine/1.0' })).toBe('Mine/1.0');
+	});
+
+	it('stops reading a body over the size limit', async () => {
+		await expect(
+			fetcher.fetchPublicUrl(`${base}/endless`, { maxBytes: 10_000 }),
+		).rejects.toThrow(/too large/);
+		await vi.waitFor(() => expect(closed).toContain('/endless'));
+		await expect(fetcher.fetchPublicUrl(`${base}/big`, { maxBytes: 100 })).rejects.toThrow(
+			/too large/,
+		);
+	});
+
+	it('gives up on a body that does not finish', async () => {
+		await expect(
+			fetcher.fetchPublicUrl(`${base}/stalled`, { timeoutMs: 200 }),
+		).rejects.toThrow();
+		await expect(fetcher.fetchPublicUrl(`${base}/cut-off`)).rejects.toThrow();
 	});
 
 	it('stops after too many redirects', async () => {

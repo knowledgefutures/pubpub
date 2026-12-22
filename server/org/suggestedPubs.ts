@@ -11,6 +11,7 @@
 import { QueryTypes } from 'sequelize';
 
 import { sequelize } from 'server/sequelize';
+import { matchEnd, matchStart } from 'utils/searchSnippet';
 
 export type SuggestedPub = {
 	id: string;
@@ -141,7 +142,7 @@ export const getSuggestedPubs = async (
 				'english',
 				COALESCE(title, '') || ' — ' || COALESCE(description, '') || ' — ' || COALESCE(doc_text, ''),
 				to_tsquery('english', :tsQuery),
-				'MaxFragments=2, MaxWords=50, MinWords=15, StartSel=<mark>, StopSel=</mark>'
+				'MaxFragments=2, MaxWords=50, MinWords=15, StartSel=${matchStart}, StopSel=${matchEnd}'
 			) AS snippet,
 			count(*) OVER() AS "totalCount"
 		FROM with_doc_text

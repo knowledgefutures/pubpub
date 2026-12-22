@@ -1,6 +1,7 @@
 import { QueryTypes } from 'sequelize';
 
 import { sequelize } from 'server/sequelize';
+import { matchEnd, matchStart } from 'utils/searchSnippet';
 
 import { KNOWN_SEARCH_TERMS } from './knownSearchTerms';
 
@@ -58,7 +59,7 @@ export async function getContentSearchCounts(): Promise<ContentSearchSummary[]> 
 			AND p."searchVector" IS NOT NULL
 		INNER JOIN "Communities" c ON c.id = p."communityId"
 		LEFT JOIN "SpamTags" st ON st.id = c."spamTagId"
-		WHERE (st.status IS NULL OR st.status != 'confirmed')
+		WHERE (st.status IS NULL OR st.status != 'confirmed-spam')
 		  AND EXISTS (SELECT 1 FROM "Releases" r WHERE r."pubId" = p.id)
 		GROUP BY sa.idx
 	`;
@@ -161,7 +162,7 @@ async function getContentSearchPubsByAliases(
 				'english',
 				extract_doc_text(d.content),
 				(${tsqExpr}),
-				'StartSel=<b>, StopSel=</b>, MaxWords=50, MinWords=20, MaxFragments=2, FragmentDelimiter= … '
+				'StartSel=${matchStart}, StopSel=${matchEnd}, MaxWords=50, MinWords=20, MaxFragments=2, FragmentDelimiter= … '
 			) AS "matchContext",
 			(
 				SELECT MIN(r2."createdAt")
@@ -174,7 +175,7 @@ async function getContentSearchPubsByAliases(
 		LEFT JOIN "SpamTags" st ON st.id = c."spamTagId"
 		LEFT JOIN latest_releases lr ON lr."pubId" = p.id
 		LEFT JOIN "Docs" d ON d.id = lr."docId"
-		WHERE (st.status IS NULL OR st.status != 'confirmed')
+		WHERE (st.status IS NULL OR st.status != 'confirmed-spam')
 		  AND p."searchVector" IS NOT NULL
 		  AND p."searchVector" @@ (${tsqExpr})
 		  AND EXISTS (SELECT 1 FROM "Releases" r WHERE r."pubId" = p.id)

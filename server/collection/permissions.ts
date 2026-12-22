@@ -1,3 +1,4 @@
+import { getViewerInCommunity } from 'server/requestLimits';
 import { getScope } from 'server/utils/queryHelpers';
 
 export const collectionUpdatePremission = [
@@ -12,6 +13,23 @@ export const collectionUpdatePremission = [
 	'layoutAllowsDuplicatePubs',
 	'avatar',
 ] as const;
+
+export const canViewCollection = async ({
+	userId,
+	collection,
+}: {
+	userId?: string | null;
+	collection: { id: string; communityId: string; isPublic?: boolean | null };
+}) => {
+	if (collection.isPublic) {
+		return true;
+	}
+	const { activePermissions } = await getScope({
+		collectionId: collection.id,
+		loginId: await getViewerInCommunity(userId, collection.communityId),
+	});
+	return activePermissions.canView;
+};
 
 export const getPermissions = async ({
 	userId = null,

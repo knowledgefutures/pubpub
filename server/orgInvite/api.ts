@@ -1,7 +1,8 @@
 import { Router } from 'express';
 
-import { Community, Org, OrgInvite, User } from 'server/models';
+import { Community, Org, OrgInvite } from 'server/models';
 import { removeCommunityFromOrg } from 'server/org/queries';
+import { isSuperAdminAccount } from 'server/user/queries';
 import { BadRequestError, ForbiddenError, NotFoundError } from 'server/utils/errors';
 import { getInitialData } from 'server/utils/initData';
 
@@ -228,16 +229,16 @@ router.post('/api/orgInvites/:id/accept', async (req, res, next) => {
 		if (community.orgId && community.orgId !== invite.orgId) {
 			// A request from a community that another org owns stands only while the person who
 			// asked can still take it out of that org
-			const requester = await User.findByPk(invite.requestedById, {
-				attributes: ['id', 'isSuperAdmin'],
-			});
+			const requesterId = invite.requestedById;
+			const requester =
+				requesterId === actor.id
+					? actor
+					: {
+							id: requesterId,
+							isSuperAdmin: await isSuperAdminAccount({ userId: requesterId }),
+						};
 			const mayStillMove =
-				invite.direction === 'request' &&
-				!!requester &&
-				(await canAdminOrg(
-					{ id: requester.id, isSuperAdmin: !!requester.isSuperAdmin },
-					community.orgId,
-				));
+				invite.direction === 'request' && (await canAdminOrg(requester, community.orgId));
 			if (!mayStillMove) {
 				throw new BadRequestError(new Error('The community already belongs to an org'));
 			}

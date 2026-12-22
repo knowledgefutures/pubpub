@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-import { CommunityBan, SpamTag, User } from 'server/models';
+import { Community, CommunityBan, SpamTag, User } from 'server/models';
 import { login, modelize, setup, teardown } from 'stubstub';
 
 vi.mock('server/spamTag/notifications/slack', () => ({
@@ -19,6 +19,12 @@ const models = modelize`
 		isSuperAdmin: true
 	}
 	Community community {
+		Collection {
+			SubmissionWorkflow workflow {
+				enabled: true
+				title: "Workflow"
+			}
+		}
 		Pub pub {
 			Member {
 				permissions: "admin"
@@ -39,6 +45,24 @@ const models = modelize`
 		}
 	}
 	User targetUser {}
+	User flaggedUser {}
+	Community otherCommunity {
+		Pub {
+			Discussion {
+				number: 1
+				author: flaggedUser
+				Visibility {
+					access: "members"
+				}
+				Thread {
+					ThreadComment otherComment {
+						text: "from another community"
+						author: flaggedUser
+					}
+				}
+			}
+		}
+	}
 `;
 
 setup(beforeAll, async () => {
@@ -219,4 +243,93 @@ it('retracting a ban re-enables the user to create thread comments', async () =>
 			visibilityAccess: 'public',
 		})
 		.expect(201);
+});
+
+it('lists bans for community admins without email addresses', async () => {
+	const { admin, community, flaggedUser } = models;
+	const agent = await login(admin);
+	const ban = { userId: flaggedUser.id, communityId: community.id, reason: 'other' };
+	await agent.post('/api/communityBans').send(ban).expect(201);
+	const { body } = await agent
+		.get('/api/communityBans')
+		.query({ communityId: community.id })
+		.expect(200);
+	const listed = body.find((b) => b.userId === flaggedUser.id);
+	expect(listed.user.slug).toEqual(flaggedUser.slug);
+	expect(JSON.stringify(body)).not.toContain(flaggedUser.email);
+	await CommunityBan.destroy({ where: { userId: flaggedUser.id } });
+});
+
+it("only accepts the banned user's own comment in the community as a source", async () => {
+	const { admin, community, flaggedUser, otherComment } = models;
+	const agent = await login(admin);
+	await agent
+		.post('/api/communityBans')
+		.send({
+			userId: flaggedUser.id,
+			communityId: community.id,
+			reason: 'other',
+			sourceThreadCommentId: otherComment.id,
+		})
+		.expect(400);
+});
+
+describe('requests from a banned user', () => {
+	const send = async (path: string, host: string) => {
+		const { community, flaggedUser, pub } = models;
+		const agent = await login(flaggedUser);
+		return agent
+			.post(path)
+			.set('Host', host)
+			.send({
+				pubId: pub.id,
+				communityId: community.id,
+				content: { type: 'doc', content: [] },
+				text: 'test',
+				visibilityAccess: 'public',
+			});
+	};
+
+	beforeAll(async () => {
+		const { admin, community, flaggedUser } = models;
+		await Community.update(
+			{ domain: 'journal.example.org' },
+			{ where: { id: community.id }, hooks: false },
+		);
+		await CommunityBan.create({
+			userId: flaggedUser.id,
+			communityId: community.id,
+			actorId: admin.id,
+			reason: 'other',
+		});
+	});
+
+	it.each([
+		['/api/discussions', 'www.pubpub.org'],
+		['/API/discussions', 'www.pubpub.org'],
+		['/api/Discussions', 'journal.example.org'],
+	])('are refused on %s at %s', async (path, host) => {
+		expect((await send(path, host)).status).toEqual(403);
+	});
+
+	it('are refused for new submissions', async () => {
+		const { flaggedUser, workflow } = models;
+		const agent = await login(flaggedUser);
+		await agent
+			.post('/api/submissions')
+			.set('Host', 'www.pubpub.org')
+			.send({ submissionWorkflowId: workflow.id })
+			.expect(403);
+	});
+
+	it('are refused on any route at the custom domain', async () => {
+		const { flaggedUser } = models;
+		const agent = await login(flaggedUser);
+		const { body } = await agent
+			.post('/api/userDismissable')
+			.set('communityhostname', 'journal.example.org')
+			.send({ key: 'some-key' })
+			.expect(403);
+		expect(body.error).toEqual('communityBanned');
+	});
 });

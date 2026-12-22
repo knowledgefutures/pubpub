@@ -33,7 +33,7 @@ router.get('/dash/collection/:collectionSlug', (req, res) => {
 router.get('/dash/collection/:collectionSlug/overview', async (req, res, next) => {
 	try {
 		if (!hostIsValid(req, 'community')) {
-			next();
+			return next();
 		}
 		const initialData = await getInitialData(req, { isDashboard: true });
 		const {

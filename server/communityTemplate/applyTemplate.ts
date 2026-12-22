@@ -22,7 +22,7 @@ import { Collection, Community, Member, Page, Pub } from 'server/models';
 import { sanitizeLayoutBlocks } from 'server/page/sanitizePageHtml';
 import { findAcceptableSlug } from 'server/utils/slugs';
 import { normalizeMetadataToKind } from 'utils/collections/metadata';
-import { generateHash } from 'utils/hashes';
+import { generateAccessHash } from 'utils/hashes';
 import { slugifyString } from 'utils/strings';
 
 type SlugToIdMap = Record<string, string>;
@@ -183,7 +183,7 @@ async function applyPages(
 			layout: sanitizeLayoutBlocks(pageDef.layout ?? []),
 			description: pageDef.description ?? null,
 			isNarrowWidth: pageDef.isNarrowWidth ?? false,
-			viewHash: generateHash(8),
+			viewHash: generateAccessHash(),
 		});
 		slugToId[pageDef.slug] = pageId;
 	}
@@ -221,8 +221,8 @@ async function applyCollections(
 					? { ...colDef.layout, blocks: sanitizeLayoutBlocks(colDef.layout.blocks) }
 					: (colDef.layout ?? generateDefaultCollectionLayout()),
 				metadata,
-				viewHash: generateHash(8),
-				editHash: generateHash(8),
+				viewHash: generateAccessHash(),
+				editHash: generateAccessHash(),
 			},
 			{ returning: true, actorId },
 		);

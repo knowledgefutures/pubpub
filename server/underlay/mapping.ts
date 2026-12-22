@@ -1,4 +1,5 @@
 import { getAssetUrlFromResizedUrl } from 'utils/images';
+import { sanitizeTitleHtml } from 'utils/sanitizeHtml';
 
 import { canonicalize, hashBytes, hashRecord, hashSchema } from './hash';
 
@@ -763,10 +764,10 @@ const localizeHtmlAssets = async (
 	// single-URL attribute capture below. The single content-addressed `src` remains;
 	// consumers regenerate their own responsive variants.
 	let out = html
-		.replace(/\s+srcset="[^"]*"/gi, '')
-		.replace(/\s+srcset='[^']*'/gi, '')
-		.replace(/\s+sizes="[^"]*"/gi, '')
-		.replace(/\s+sizes='[^']*'/gi, '');
+		.replace(/(?<!\s)\s+srcset="[^"]*"/gi, '')
+		.replace(/(?<!\s)\s+srcset='[^']*'/gi, '')
+		.replace(/(?<!\s)\s+sizes="[^"]*"/gi, '')
+		.replace(/(?<!\s)\s+sizes='[^']*'/gi, '');
 
 	const assets: Record<string, Json>[] = [];
 	const seenAssetHash = new Set<string>();
@@ -1321,10 +1322,11 @@ export const mapPubRecords = async (
 		type: 'Pub',
 		data: compact({
 			title: pub.title,
-			htmlTitle: pub.htmlTitle ?? undefined,
+			htmlTitle: (pub.htmlTitle ?? undefined) && sanitizeTitleHtml(pub.htmlTitle),
 			slug: pub.slug,
 			description: pub.description ?? undefined,
-			htmlDescription: pub.htmlDescription ?? undefined,
+			htmlDescription:
+				(pub.htmlDescription ?? undefined) && sanitizeTitleHtml(pub.htmlDescription),
 			avatar: avatarRef,
 			downloads,
 			metadata,

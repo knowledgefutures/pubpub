@@ -19,8 +19,10 @@ type Props = StyleProps & {
 	innerPadding?: string;
 };
 
+const escapeCssUrl = (url: string) => url.replace(/["\\<>\s]/g, encodeURIComponent);
+
 const TableStyle = styled(BaseTableStyle)<StyleProps>`
-	${({ logo }) => logo && `background: url("${logo}") no-repeat right 40px center;`}
+	${({ logo }) => logo && `background: url("${escapeCssUrl(logo)}") no-repeat right 40px center;`}
 	background-color: ${(props) => props.backgroundColor};
 	font-size: ${(props) => props.fontSize}px;
 	text-align: ${(props) => props.alignment};

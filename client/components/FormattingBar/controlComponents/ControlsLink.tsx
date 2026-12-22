@@ -28,6 +28,7 @@ import { assert } from 'utils/assert';
 import { pubUrl } from 'utils/canonicalUrls';
 import { usePageContext } from 'utils/hooks';
 import { createCandidateEdge, relationTypeDefinitions, stripMarkupFromString } from 'utils/pubEdge';
+import { safeHref } from 'utils/safeUrls';
 
 import './controlsLink.scss';
 
@@ -413,7 +414,7 @@ const ControlsLink = (props: Props) => {
 						minimal
 						title="Visit URL"
 						icon="share"
-						href={href}
+						href={safeHref(href)}
 						target="_blank"
 						className="visit"
 					>

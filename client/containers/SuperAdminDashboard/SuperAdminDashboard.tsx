@@ -5,6 +5,7 @@ import classNames from 'classnames';
 import { GridWrapper } from 'components';
 import { getSuperAdminTabUrl, type SuperAdminTabKind } from 'utils/superAdmin';
 
+import { StaffVisitForm } from './StaffVisit';
 import { superAdminTabs } from './tabs';
 
 import './superAdminDashboard.scss';
@@ -39,6 +40,7 @@ const SuperAdminDashboard = (props: Props) => {
 				<span className="supreme">Superadmin</span> Dashboard
 			</h1>
 			<div className="superadmin-tab-links">{renderTabLinks()}</div>
+			<StaffVisitForm />
 			<TabComponent {...tabProps} />
 		</GridWrapper>
 	);

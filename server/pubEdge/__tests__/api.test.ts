@@ -1,8 +1,11 @@
-import { ExternalPublication, PubEdge } from 'server/models';
+import { ExternalPublication, PubEdge, Release } from 'server/models';
 import { createPubEdge } from 'server/pubEdge/queries';
 import { expectCreatedActivityItem, login, modelize, setup, teardown } from 'stubstub';
 
 const models = modelize`
+	User superAdmin {
+		isSuperAdmin: true
+	}
 	Community {
 		Member {
 			permissions: "manage"
@@ -27,11 +30,13 @@ const models = modelize`
 	}
 	Community anotherCommunity {
 		Pub targetPub {
+			Release {}
 			Member {
 				permissions: "manage"
 				User targetPubManager {}
 			}
 		}
+		Pub unreleasedPub {}
 	}
 `;
 
@@ -91,11 +96,54 @@ it('lets a manager create a PubEdge to another Pub', async () => {
 	expect(resultingEdge.targetPubId).toEqual(targetPub.id);
 	expect(resultingEdge.pubIsParent).toEqual(true);
 	expect(resultingEdge.approvedByTarget).toEqual(false);
-	expect(resultingEdge.targetPub.editHash).toBeNull();
+	expect(resultingEdge.targetPub.editHash).toBeUndefined();
 	const { body: fetchedEdge } = await agent.get(`/api/pubEdges/${resultingEdge.id}`).expect(200);
 	expect(fetchedEdge.targetPub.id).toEqual(targetPub.id);
-	expect(fetchedEdge.targetPub.editHash).toBeNull();
-	expect(fetchedEdge.targetPub.viewHash).toBeNull();
+	expect(fetchedEdge.targetPub.editHash).toBeUndefined();
+	expect(fetchedEdge.targetPub.viewHash).toBeUndefined();
+});
+
+it('only connects to and shows unreleased Pubs to people who can view them', async () => {
+	const { sourcePubManager, superAdmin, sourcePub, unreleasedPub, targetPub } = models;
+	const agent = await login(sourcePubManager);
+	const edge = { pubId: sourcePub.id, relationType: 'review' as const, pubIsParent: true };
+	await agent
+		.post('/api/pubEdges')
+		.send({ ...edge, targetPubId: unreleasedPub.id })
+		.expect(403);
+	const existing = await PubEdge.create({
+		...edge,
+		targetPubId: targetPub.id,
+		rank: 'z',
+		approvedByTarget: false,
+	});
+	await agent
+		.put('/api/pubEdges')
+		.send({ pubEdgeId: existing.id, targetPubId: unreleasedPub.id })
+		.expect(403);
+	await existing.update({ targetPubId: unreleasedPub.id });
+	const getTargetPub = async (user?, host = 'demo.pubpub.org') => {
+		const { body } = await (await login(user))
+			.get(`/api/pubEdges/${existing.id}`)
+			.set('Host', host)
+			.expect(200);
+		expect(body.id).toEqual(existing.id);
+		return body.targetPub;
+	};
+	expect(await getTargetPub()).toBeUndefined();
+	expect(await getTargetPub(sourcePubManager)).toBeUndefined();
+	expect(await getTargetPub(superAdmin)).toBeUndefined();
+	expect((await getTargetPub(superAdmin, 'www.pubpub.org')).id).toEqual(unreleasedPub.id);
+	const { body: updated } = await agent
+		.put('/api/pubEdges')
+		.send({ pubEdgeId: existing.id, pubIsParent: false })
+		.expect(200);
+	expect(updated.pubIsParent).toEqual(false);
+	expect(updated.targetPub).toBeUndefined();
+	await Release.destroy({ where: { pubId: targetPub.id } });
+	await existing.update({ targetPubId: targetPub.id });
+	expect(await getTargetPub(sourcePubManager)).toBeUndefined();
+	await existing.destroy();
 });
 
 it('lets a manager create a PubEdge to an external publication', async () => {

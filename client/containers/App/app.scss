@@ -28,6 +28,12 @@
 			flex-grow: 1;
 		}
 	}
+	.bottom-banners {
+		position: fixed;
+		bottom: 0;
+		width: 100%;
+		z-index: 100;
+	}
 	.duqduq-warning {
 		position: fixed;
 		right: 10px;

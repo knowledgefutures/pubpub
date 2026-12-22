@@ -6,6 +6,7 @@ import {
 
 import { env } from 'server/env';
 import { isDuqDuq } from 'utils/environment';
+import { pathSegment } from 'utils/pathSegment';
 
 import { shouldntPurge } from './skipPurgeConditions';
 
@@ -35,7 +36,7 @@ export const purgeSurrogateTag = async (tag: string, soft = false) => {
 
 	try {
 		const purge = await fetch(
-			`https://api.fastly.com/service/${serviceId}/purge/${modifiedTag}`,
+			`https://api.fastly.com/service/${serviceId}/purge/${pathSegment(modifiedTag)}`,
 			{
 				method: 'POST',
 				headers: {

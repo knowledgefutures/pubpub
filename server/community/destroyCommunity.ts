@@ -1,8 +1,10 @@
 import type { DoiUrlUpdate } from 'server/doi/updateUrls';
+import type * as types from 'types';
 
 import { Op } from 'sequelize';
 
 import { getCommunityDepositTarget } from 'server/depositTarget/queries';
+import { canRegisterDoi } from 'server/doi/ownership';
 import { updateDoiUrlsBestEffort } from 'server/doi/updateUrls';
 import {
 	ActivityItem,
@@ -45,6 +47,32 @@ export const getCommunityDeletionAudit = async (communityId: string) => {
 	};
 };
 
+const getUpdatableDoiPubIds = async (
+	community: Community,
+	depositTarget: types.DepositTarget | null,
+) => {
+	const pubs = await Pub.findAll({
+		where: { communityId: community.id, doi: { [Op.ne]: null } },
+		attributes: ['id', 'doi', 'crossrefDepositRecordId'],
+	});
+	const updatablePubIds = new Set<string>();
+	for (const pub of pubs) {
+		const doi = expect(pub.doi);
+		const options = {
+			community: community.toJSON() as types.Community,
+			depositTarget,
+			kind: 'pub' as const,
+			target: pub,
+			doi,
+		};
+		// biome-ignore lint/performance/noAwaitInLoops: one lookup at a time
+		if (await canRegisterDoi(options)) {
+			updatablePubIds.add(pub.id);
+		}
+	}
+	return updatablePubIds;
+};
+
 /**
  * Destroys a community and all its data.
  *
@@ -71,6 +99,7 @@ export const destroyCommunity = async (communityId: string, actorId: string) => 
 	// We'll collect the DOI URL updates inside the transaction, then fire them
 	// after the commit (external API calls shouldn't be inside a DB transaction).
 	let doiUrlUpdates: DoiUrlUpdate[] = [];
+	const updatableDoiPubIds = await getUpdatableDoiPubIds(community, depositTarget);
 
 	await sequelize.transaction(async (transaction) => {
 		// ---------------------------------------------------------------
@@ -86,10 +115,12 @@ export const destroyCommunity = async (communityId: string, actorId: string) => 
 			const doiPubIds = doiPubs.map((p) => p.id);
 
 			// Build the list of URL updates to submit after the transaction.
-			doiUrlUpdates = doiPubs.map((p) => ({
-				doi: p.doi!,
-				newUrl: `https://archive.pubpub.org/pub/${p.slug}`,
-			}));
+			doiUrlUpdates = doiPubs
+				.filter((p) => updatableDoiPubIds.has(p.id))
+				.map((p) => ({
+					doi: p.doi!,
+					newUrl: `https://archive.pubpub.org/pub/${p.slug}`,
+				}));
 
 			// Move pubs to archive community. All HasMany children (discussions,
 			// attributions, releases, members, edges, etc.) follow via their

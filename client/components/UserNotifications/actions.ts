@@ -1,4 +1,4 @@
-import type { PatchFn, UserNotificationPreferences, UserSubscription } from 'types';
+import type { PatchFn, UserSubscription } from 'types';
 
 import type {
 	NotificationsState,
@@ -70,18 +70,6 @@ const updateThreadReadStatus = (setState: SetNotificationsState) => {
 	};
 };
 
-const updateUserNotificationPreferences = (setState: SetNotificationsState) => {
-	return async (preferences: Partial<UserNotificationPreferences>) => {
-		setState((state) => {
-			return {
-				...state,
-				notificationPreferences: { ...state.notificationPreferences, ...preferences },
-			};
-		});
-		await apiFetch.put('/api/userNotificationPreferences', { preferences });
-	};
-};
-
 const dismissThread = (setState: SetNotificationsState) => {
 	return async (location: ThreadLocation, threadState: ThreadNotificationsState) => {
 		setState((state) => updateThread(state, location, null));
@@ -107,7 +95,6 @@ const dismissPubThreads = (setState: SetNotificationsState) => {
 const actions = {
 	updateSubscriptionStatus,
 	updateThreadReadStatus,
-	updateUserNotificationPreferences,
 	dismissPubThreads,
 	dismissThread,
 };

@@ -1,6 +1,8 @@
 import crypto from 'crypto';
 
-export const getHashedUserId = (user: { id: string; salt: string }) =>
-	crypto.pbkdf2Sync(user.id, user.salt, 1000, 64, `sha512`).toString(`hex`);
+import { env } from 'server/env';
 
-export const getPPLic = (user: { id: string; salt: string }) => `pp-li-${getHashedUserId(user)}`;
+export const getHashedUserId = (user: { id: string }) =>
+	crypto.createHmac('sha256', env.JWT_SIGNING_SECRET).update(`pp-lic:${user.id}`).digest('hex');
+
+export const getPPLic = (user: { id: string }) => `pp-li-${getHashedUserId(user)}`;

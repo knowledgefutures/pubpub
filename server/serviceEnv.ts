@@ -43,9 +43,20 @@ export const deployOnly = {
 		'Password the rabbitmq service sets up appuser with on an empty volume; keep it equal to the one in CLOUDAMQP_URL',
 } as const;
 
+/** Names nothing reads any more, kept from the app until their values are deleted. */
+const retired = [
+	'AWS_BACKUP_ACCESS_KEY_ID',
+	'AWS_BACKUP_SECRET_ACCESS_KEY',
+	'BACKUPS_SECRET',
+] as const;
+
 const deployOnlyNames = Object.keys(deployOnly) as (keyof typeof deployOnly)[];
 
-type Name = keyof Env | (typeof outsideSchema)[number] | keyof typeof deployOnly;
+type Name =
+	| keyof Env
+	| (typeof outsideSchema)[number]
+	| keyof typeof deployOnly
+	| (typeof retired)[number];
 
 const everyService: Name[] = [
 	'PUBPUB_PRODUCTION',
@@ -84,14 +95,12 @@ const archive: Name[] = ['AWS_ARCHIVE_ACCESS_KEY_ID', 'AWS_ARCHIVE_SECRET_ACCESS
 
 /** Values the app is not given. */
 export const notApp: readonly Name[] = [
-	'AWS_BACKUP_ACCESS_KEY_ID',
-	'AWS_BACKUP_SECRET_ACCESS_KEY',
-	'BACKUPS_SECRET',
 	'S3_BACKUP_ENDPOINT',
 	'S3_BACKUP_ACCESS_KEY',
 	'S3_BACKUP_SECRET_KEY',
 	'SENTRY_AUTH_TOKEN',
 	...deployOnlyNames,
+	...retired,
 	'CONVERTER_ACCESS_KEY_SHA256',
 ];
 

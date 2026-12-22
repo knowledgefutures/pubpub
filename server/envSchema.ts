@@ -93,16 +93,6 @@ export const envSchema = z.object({
 		.optional()
 		.describe('Private S3 bucket (us-east-1) for account and community exports'),
 
-	// ── Backup ─────────────────────────────────────────────────────────
-	AWS_BACKUP_ACCESS_KEY_ID: z
-		.string()
-		.optional()
-		.describe('AWS access key for backup operations'),
-	AWS_BACKUP_SECRET_ACCESS_KEY: z
-		.string()
-		.optional()
-		.describe('AWS secret key for backup operations'),
-
 	// ── Archive ────────────────────────────────────────────────────────
 	AWS_ARCHIVE_ACCESS_KEY_ID: z.string().optional().describe('AWS access key for archive storage'),
 	AWS_ARCHIVE_SECRET_ACCESS_KEY: z
@@ -110,7 +100,7 @@ export const envSchema = z.object({
 		.optional()
 		.describe('AWS secret key for archive storage'),
 
-	// ── S3 Backup, again? ───────────────────────────────────────────────
+	// ── Backup ───────────────────────────────────────────────
 	S3_BACKUP_ENDPOINT: z.string().optional().describe('S3-compatible endpoint for backups'),
 	S3_BACKUP_ACCESS_KEY: z
 		.string()
@@ -245,7 +235,6 @@ export const envSchema = z.object({
 		.describe('Base URL for the Underlay API (defaults to https://underlay.org/api)'),
 
 	// ── Backup / Misc ───────────────────────────────────────────────────
-	BACKUPS_SECRET: z.string().optional().describe('GPG passphrase for encrypting backups'),
 	DEBUG_LOG: z.string().optional().describe('Enable verbose debug logging'),
 
 	// ── Worker ───────────────────────────────────────────────────────────

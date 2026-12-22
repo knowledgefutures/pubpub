@@ -30,8 +30,6 @@ All environment variables used by PubPub, with types, defaults, and descriptions
 | `AWS_ACCESS_KEY_ID` | string | **Yes** | — | AWS access key for S3 uploads |
 | `AWS_SECRET_ACCESS_KEY` | string | **Yes** | — | AWS secret key for S3 uploads |
 | `PRIVATE_EXPORTS_BUCKET` | string | No | — | Private S3 bucket (us-east-1) for account and community exports |
-| `AWS_BACKUP_ACCESS_KEY_ID` | string | No | — | AWS access key for backup operations |
-| `AWS_BACKUP_SECRET_ACCESS_KEY` | string | No | — | AWS secret key for backup operations |
 | `AWS_ARCHIVE_ACCESS_KEY_ID` | string | No | — | AWS access key for archive storage |
 | `AWS_ARCHIVE_SECRET_ACCESS_KEY` | string | No | — | AWS secret key for archive storage |
 | `S3_BACKUP_ENDPOINT` | string | No | — | S3-compatible endpoint for backups |
@@ -72,7 +70,6 @@ All environment variables used by PubPub, with types, defaults, and descriptions
 | `NEW_ACCOUNT_LINK_COMMENT_WINDOW_MINUTES` | number | No | — | Minutes after account creation during which link-comments are flagged |
 | `EXTRA_SUSPICIOUS_KEYWORDS` | string | No | — | Comma-separated extra keywords to flag uploads as suspicious |
 | `UNDERLAY_API_BASE_URL` | string | No | — | Base URL for the Underlay API (defaults to https://underlay.org/api) |
-| `BACKUPS_SECRET` | string | No | — | GPG passphrase for encrypting backups |
 | `DEBUG_LOG` | string | No | — | Enable verbose debug logging |
 | `WORKER` | boolean | No | `false` | Set to true when running as a standalone worker process |
 | `WORKER_MAX_OLD_SPACE_MB` | number | No | — | Heap ceiling (MB) for each worker thread. Unset means Node derives it from host memory, which makes OOM behaviour differ between machines. Set it to make failures reproducible. |

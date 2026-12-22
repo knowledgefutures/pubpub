@@ -49,7 +49,6 @@ const commandFiles = {
 	backfillCommunityIssns: "./backfillCommunityIssns",
 	backfillDepositTargets: "./backfillDepositTargets",
 	backfillKfUsers: "./backfillKfUsers",
-	backup: "./backup/backup",
 	backupDb: "./backup-db",
 	bootstrapCheckpoints: "./bootstrapCheckpoints",
 	branchMaintenance: "./branchMaintenance",

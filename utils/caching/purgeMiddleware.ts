@@ -2,8 +2,10 @@ import type { NextFunction, Request, Response } from 'express';
 
 import type { createCachePurgeDebouncer } from './createCachePurgeDebouncer';
 
+import { Community } from 'server/models';
 import { defer } from 'server/utils/deferred';
 
+import { getCorrectHostname } from './getCorrectHostname';
 import { getPPLic } from './getHashedUserId';
 import { shouldntPurge } from './skipPurgeConditions';
 
@@ -94,6 +96,20 @@ async function getSurrogateTag(req: Request) {
 	return HOSTNAME.test(req.hostname) ? req.hostname : null;
 }
 
+/**
+ * A staff visit is always on the community's PubPub host. Readers may use its own domain, which
+ * is a different tag.
+ */
+async function getStaffVisitTag(req: Request) {
+	if (!req.staffVisit) {
+		return null;
+	}
+	const community = await Community.findByPk(req.staffVisit.communityId, {
+		attributes: ['id', 'subdomain', 'domain'],
+	});
+	return community && getCorrectHostname(community.subdomain, community.domain);
+}
+
 /** Purge domain cache on CRUD operations */
 export const purgeMiddleware = (
 	schedulePurge: ReturnType<typeof createCachePurgeDebouncer>['schedulePurge'],
@@ -109,6 +125,16 @@ export const purgeMiddleware = (
 			return next();
 		}
 
+		/** Found now, because a closed request can't use the database */
+		const staffVisitTag =
+			surrogateTag === req.hostname
+				? await getStaffVisitTag(req).catch((err) => {
+						console.error('Could not find the host to purge for a staff visit:', err);
+						return null;
+					})
+				: null;
+		const tags = new Set([surrogateTag, staffVisitTag].filter((tag) => tag !== null));
+
 		/** When the request finishes, schedule a purge */
 		res.on('finish', () => {
 			/** We only now know the status code, so check if the request was actually successful */
@@ -121,7 +147,7 @@ export const purgeMiddleware = (
 				 * This await is here so you can wait on the purge requests using
 				 * `finishDeferredTasks` in tests or other short lived processes
 				 */
-				await schedulePurge(surrogateTag);
+				await Promise.all([...tags].map((tag) => schedulePurge(tag)));
 			});
 		});
 

@@ -72,6 +72,8 @@ We have a middleware that is called on every request that checks if the request 
 
 It is defined here: https://github.com/pubpub/pubpub/blob/master/utils/caching/purgeMiddleware.ts#L1-L100
 
+It purges the host of the request. A staff visit is always on the community's `pubpub.org` host, so during one it also purges the community's own domain, if it has one.
+
 #### After workerTask completion
 
 If you click "Export" or "Release", a/multiple export tasks are started.

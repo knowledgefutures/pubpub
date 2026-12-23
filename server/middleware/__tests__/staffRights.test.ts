@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 
 import { env } from 'server/env';
 import { Community, SpamTag, User } from 'server/models';
+import { finishDeferredTasks } from 'server/utils/deferred';
 import { login, modelize, setup, teardown } from 'stubstub';
 import { setEnvironment } from 'utils/environment';
 
@@ -361,6 +362,37 @@ describe('a staff visit', () => {
 		const { text } = await agent.get('/dash/settings').set('Host', host).expect(200);
 		expect(text).not.toContain(`https://${customDomain}`);
 		await endVisit(agent, communityWithDomain);
+	});
+
+	it("purges the community's own domain when it changes something", async () => {
+		const { superadmin, communityWithDomain, community } = models;
+		const fetchMock = vi
+			.spyOn(global, 'fetch')
+			.mockImplementation(async () => Response.json({ status: 'ok' }));
+		const isPurgeOn = env.TEST_FASTLY_PURGE;
+		env.TEST_FASTLY_PURGE = true;
+		const getPurgedTags = async (target) => {
+			const { agent } = await visit(superadmin, target);
+			await finishDeferredTasks();
+			fetchMock.mockClear();
+			expect((await setCmsMode(agent, target)).status).toBe(200);
+			await finishDeferredTasks();
+			const tags = fetchMock.mock.calls
+				.map(([url]) => String(url))
+				.filter((url) => url.includes('/purge/'))
+				.map((url) => url.split('/purge/')[1]);
+			await endVisit(agent, target);
+			return tags.sort();
+		};
+		try {
+			expect(await getPurgedTags(communityWithDomain)).toEqual(
+				[customDomain, hostOf(communityWithDomain)].sort(),
+			);
+			expect(await getPurgedTags(community)).toEqual([hostOf(community)]);
+		} finally {
+			env.TEST_FASTLY_PURGE = isPurgeOn;
+			fetchMock.mockRestore();
+		}
 	});
 
 	it('ends after an hour', async () => {

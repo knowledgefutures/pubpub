@@ -1,8 +1,5 @@
 # Made from server/serviceEnv.ts: do not edit.
 # Run `npx tsx tools/generateServiceEnv.ts` to regenerate.
-not-app AWS_BACKUP_ACCESS_KEY_ID
-not-app AWS_BACKUP_SECRET_ACCESS_KEY
-not-app BACKUPS_SECRET
 not-app S3_BACKUP_ENDPOINT
 not-app S3_BACKUP_ACCESS_KEY
 not-app S3_BACKUP_SECRET_KEY
@@ -11,6 +8,9 @@ not-app ORIGIN_AUTH_SECRET
 not-app WORKER_REPLICAS
 not-app POSTGRES_PASSWORD
 not-app RABBITMQ_DEFAULT_PASS
+not-app AWS_BACKUP_ACCESS_KEY_ID
+not-app AWS_BACKUP_SECRET_ACCESS_KEY
+not-app BACKUPS_SECRET
 not-app CONVERTER_ACCESS_KEY_SHA256
 worker PUBPUB_PRODUCTION
 worker IS_DUQDUQ

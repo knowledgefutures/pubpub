@@ -34,7 +34,8 @@ router.post(
 			throw new BadRequestError(new Error('pubId is required.'));
 		}
 
-		const canCreate = await getCreatePermission(requestIds);
+		// Logged-out visitors comment through /fromForm, which checks the captcha.
+		const canCreate = !!requestIds.userId && (await getCreatePermission(requestIds));
 		if (!canCreate) {
 			throw new ForbiddenError();
 		}
@@ -121,6 +122,9 @@ router.put(
 	wrap(async (req, res) => {
 		const requestIds = getRequestIds(req);
 		const permissions = await getUpdatePermissions(requestIds);
+		if (!permissions.canUpdate) {
+			throw new ForbiddenError();
+		}
 		const updatedValues = await updateDiscussion(req.body, permissions);
 		return res.status(200).json(updatedValues);
 	}),

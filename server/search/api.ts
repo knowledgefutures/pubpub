@@ -5,7 +5,7 @@ import { getSearchCommunities, getSearchUsers } from './queries';
 export const router = Router();
 
 router.get('/api/search/users', (req, res) => {
-	return getSearchUsers(req.query.q as string)
+	return getSearchUsers(req.query.q as string, { matchEmail: !!req.user?.id })
 		.then((searchResults) => {
 			return res.status(200).json(searchResults);
 		})

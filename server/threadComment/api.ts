@@ -34,7 +34,8 @@ router.post(
 
 		const permissions = await getPermissions(requestIds);
 
-		const canCreateComment = !!permissions.create;
+		// Logged-out visitors reply through /fromForm, which checks the captcha.
+		const canCreateComment = !!userId && !!permissions.create;
 		if (!canCreateComment) {
 			throw new ForbiddenError();
 		}

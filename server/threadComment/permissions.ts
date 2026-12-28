@@ -45,6 +45,10 @@ export const getPermissions = async ({
 	);
 
 	const hasAccessHash = !!commentAccessHash && pub?.commentHash === commentAccessHash;
+	if (!userId && !hasAccessHash) {
+		return {};
+	}
+
 	const [scopeData, discussionData, reviewData, threadData, threadCommentData] =
 		await Promise.all([
 			getScope({
@@ -59,7 +63,7 @@ export const getPermissions = async ({
 			threadCommentId && ThreadComment.findOne({ where: { id: threadCommentId, threadId } }),
 		]);
 
-	const { canView, canAdmin } = scopeData.activePermissions;
+	const { canView, canAdmin, canCreateDiscussions } = scopeData.activePermissions;
 	const notAssociatedWithModel = !reviewData && !discussionData;
 	const invalidThreadCommentId = threadCommentId && !threadCommentData;
 	const invalidThread = !threadData;
@@ -68,7 +72,9 @@ export const getPermissions = async ({
 		return {};
 	}
 
-	const canInteractWithParent = canUserInteractWithParent(discussionData || reviewData, canView);
+	const canInteractWithParent =
+		canUserInteractWithParent(discussionData || reviewData, canView) &&
+		(canCreateDiscussions || !discussionData);
 	const userCreatedComment = threadCommentData && threadCommentData.userId === userId;
 
 	return {

@@ -7,6 +7,9 @@ export const router = Router();
 
 const maxStructuredValues = 100;
 
+// The ID at the end of a gist's URL, or on its own
+const gistIdPattern = /(?:^|\/)([0-9a-f]+)\/?(?:[?#].*)?$/i;
+
 router.post('/api/editor/citation-format', (req, res) => {
 	const { structuredValues, citationStyleKind, inlineStyleKind } = req.body;
 	if (
@@ -34,21 +37,27 @@ router.post('/api/editor/latex-render', (req, res) => {
 });
 
 router.get('/api/editor/embed', (req, res) => {
-	const type = req.query.type;
-	const input = req.query.input;
+	const { type, input } = req.query;
+	if (typeof input !== 'string') {
+		return res.status(400).json('Invalid input');
+	}
+	const url = encodeURIComponent(input);
 	const oembedUrls = {
-		youtube: `https://www.youtube.com/oembed?url=${input}&format=json`,
-		codepen: `https://codepen.io/api/oembed?url=${input}&format=json`,
-		vimeo: `https://vimeo.com/api/oembed.json?url=${input}`,
-		soundcloud: `https://soundcloud.com/oembed?url=${input}&format=json`,
-		twitter: `https://publish.twitter.com/oembed?url=${input}&format=json`,
+		youtube: `https://www.youtube.com/oembed?url=${url}&format=json`,
+		codepen: `https://codepen.io/api/oembed?url=${url}&format=json`,
+		vimeo: `https://vimeo.com/api/oembed.json?url=${url}`,
+		soundcloud: `https://soundcloud.com/oembed?url=${url}&format=json`,
+		twitter: `https://publish.twitter.com/oembed?url=${url}&format=json`,
 	};
 	const oembedUrl = oembedUrls[type as string];
 	if (!oembedUrl) {
 		if (type === 'github') {
-			const githubParts = (input as string).split('/');
+			const gistId = input.match(gistIdPattern)?.[1];
+			if (!gistId) {
+				return res.status(400).json('Invalid input');
+			}
 			// GitHub API requests require a user agent: https://developer.github.com/v3/#user-agent-required
-			return fetch(`https://api.github.com/gists/${githubParts[githubParts.length - 1]}`, {
+			return fetch(`https://api.github.com/gists/${gistId}`, {
 				headers: {
 					'User-Agent': 'pubpub',
 				},

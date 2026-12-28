@@ -3,7 +3,10 @@ import { Op } from 'sequelize';
 import { Community, SpamTag, User } from 'server/models';
 import { escapeLikePattern } from 'server/utils/escapeLikePattern';
 
-export const getSearchUsers = async (searchString: string, limit = 5) => {
+export const getSearchUsers = async (
+	searchString: string,
+	{ matchEmail, limit = 5 }: { matchEmail: boolean; limit?: number },
+) => {
 	if (typeof searchString !== 'string' || searchString.length === 0) {
 		return [];
 	}
@@ -13,7 +16,7 @@ export const getSearchUsers = async (searchString: string, limit = 5) => {
 			[Op.or]: [
 				{ fullName: { [Op.iLike]: `%${pattern}%` } },
 				{ slug: { [Op.iLike]: `%${pattern}%` } },
-				{ email: { [Op.iLike]: pattern } },
+				...(matchEmail ? [{ email: { [Op.iLike]: pattern } }] : []),
 			],
 		},
 		attributes: ['id', 'slug', 'fullName', 'initials', 'avatar'],

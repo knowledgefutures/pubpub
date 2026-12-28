@@ -1,47 +1,16 @@
 import { Router } from 'express';
-import passport from 'passport';
 import { z } from 'zod';
 
 import { getCommunityIdsFromOrgMemberships } from 'server/orgMember/queries';
-import { verifyCaptchaPayload } from 'server/utils/captcha';
-import { DISPOSABLE_EMAIL_MESSAGE, isDisposableEmail } from 'server/utils/disposableEmail';
 import { BadRequestError, NotFoundError } from 'server/utils/errors';
 import { handleHoneypotTriggered, isHoneypotFilled } from 'server/utils/honeypot';
 import { wrap } from 'server/wrap';
-import { setCacheCookie } from 'utils/caching/cacheCookie';
 
 import { Collection, Community, Member, Pub } from '../models';
 import { getPermissions } from './permissions';
-import { createUser, getSuggestedEditsUserInfo, updateUser } from './queries';
+import { getSuggestedEditsUserInfo, updateUser } from './queries';
 
 export const router = Router();
-
-const ACCOUNT_RESTRICTED_MESSAGE =
-	'Your account has been restricted. If you believe this is an error, please contact hello@pubpub.org.';
-const FAST_HONEYPOT_WINDOW_MS = 5_000;
-
-const getFastHoneypotSignal = ({
-	honeypot,
-	formStartedAtMs,
-	nowMs = Date.now(),
-}: {
-	honeypot: unknown;
-	formStartedAtMs: unknown;
-	nowMs?: number;
-}): string | null => {
-	const honeypotValue = typeof honeypot === 'string' ? honeypot.trim() : '';
-
-	if (honeypotValue.length === 0) return null;
-
-	const parsedFormStartedAtMs = Number(formStartedAtMs);
-
-	if (!Number.isFinite(parsedFormStartedAtMs)) return null;
-
-	const elapsedMs = nowMs - parsedFormStartedAtMs;
-	if (elapsedMs < 0 || elapsedMs > FAST_HONEYPOT_WINDOW_MS) return null;
-
-	return honeypotValue;
-};
 
 const getRequestIds = (req) => {
 	const user = req.user || {};
@@ -52,50 +21,6 @@ const getRequestIds = (req) => {
 		hash: req.body.hash || null,
 	};
 };
-
-router.post('/api/users', async (req, res) => {
-	const requestIds = getRequestIds(req);
-	try {
-		const permissions = await getPermissions(requestIds);
-		if (!permissions.create) {
-			throw new Error('Not Authorized');
-		}
-		const ok = await verifyCaptchaPayload(req.body.altcha);
-		if (!ok) {
-			return res.status(400).json('Please complete the verification and try again.');
-		}
-		if (isDisposableEmail(req.body.email)) {
-			return res.status(400).json(DISPOSABLE_EMAIL_MESSAGE);
-		}
-		const { altcha, _honeypot, _passwordHoneypot, _formStartedAtMs, ...body } = { ...req.body };
-		const fastHoneypotSignal = getFastHoneypotSignal({
-			honeypot: _passwordHoneypot,
-			formStartedAtMs: _formStartedAtMs,
-		});
-
-		const newUser = await createUser(body);
-		if (fastHoneypotSignal || _honeypot) {
-			await handleHoneypotTriggered(
-				newUser.id,
-				'create-user',
-				_honeypot || 'confirmPassword + very fast',
-				{
-					communitySubdomain: req.headers.host?.split('.')[0],
-					content: req.body.fullName ? `name: ${req.body.fullName}` : undefined,
-				},
-			);
-			return res.status(403).json(ACCOUNT_RESTRICTED_MESSAGE);
-		}
-		passport.authenticate('local')(req, res, () => {
-			setCacheCookie(req, res, newUser);
-			const { hash, salt, ...userData } = newUser.toJSON();
-			return res.status(201).json(userData);
-		});
-	} catch (err) {
-		console.error('Error in postUser: ', err);
-		return res.status(500).json(err instanceof Error ? err.message : 'Error');
-	}
-});
 
 const uuidParser = z.string().uuid();
 

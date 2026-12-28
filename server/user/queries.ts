@@ -1,9 +1,7 @@
-import { type CreationAttributes, Op } from 'sequelize';
-import { promisify } from 'util';
+import type { CreationAttributes } from 'sequelize';
 
-import { Signup, User } from 'server/models';
+import { User } from 'server/models';
 import { isStaffVisitBy, isTokenRequestBy, requestAllowsStaffRights } from 'server/requestLimits';
-import { subscribeUser } from 'server/utils/mailchimp';
 import { expect } from 'utils/assert';
 import { normalizeOrcid } from 'utils/orcid';
 import { slugifyString } from 'utils/strings';
@@ -11,54 +9,6 @@ import { slugifyString } from 'utils/strings';
 type InputValues = CreationAttributes<User> & {
 	subscribed?: boolean;
 	password: string;
-};
-export const createUser = async (inputValues: InputValues) => {
-	const email = inputValues.email.toLowerCase().trim();
-	const firstName = inputValues.firstName.trim();
-	const lastName = inputValues.lastName.trim();
-	const fullName = `${firstName} ${lastName}`;
-	const initials = `${firstName[0]}${lastName[0]}`;
-	const newSlug = slugifyString(fullName);
-	const existingSlugCount = await User.count({
-		where: {
-			slug: { [Op.like]: `${newSlug}%` },
-		},
-	});
-	const newUser = {
-		slug: `${newSlug}${existingSlugCount ? `-${existingSlugCount + 1}` : ''}`,
-		firstName,
-		lastName,
-		fullName,
-		initials,
-		email,
-		avatar: inputValues.avatar,
-		title: inputValues.title,
-		bio: inputValues.bio,
-		location: inputValues.location,
-		website: inputValues.website,
-		orcid: normalizeOrcid(inputValues.orcid),
-		github: inputValues.github,
-		twitter: inputValues.twitter,
-		facebook: inputValues.facebook,
-		googleScholar: inputValues.googleScholar,
-		gdprConsent: inputValues.gdprConsent,
-		passwordDigest: 'sha512',
-	};
-
-	const userRegister = promisify(User.register.bind(User));
-	const registeredUser = (await userRegister(newUser, inputValues.password)) as User;
-
-	if (inputValues.subscribed) {
-		subscribeUser(inputValues.email, 'be26e45660', ['Users']);
-	}
-	await Signup.update(
-		{ completed: true },
-		{
-			where: { email, hash: inputValues.hash, completed: false },
-		},
-	);
-
-	return registeredUser;
 };
 
 export const getSuggestedEditsUserInfo = async (suggestionUserId: string) => {

@@ -1,4 +1,4 @@
-import { Pub, SpamTag, User } from 'server/models';
+import { Pub, PublicPermissions, SpamTag, User } from 'server/models';
 import { expectCreatedActivityItem, login, modelize, setup, teardown } from 'stubstub';
 
 const models = modelize`
@@ -176,6 +176,33 @@ it('does not take an empty comment hash as access to a Pub without one', async (
 	await Pub.update({ commentHash }, { where: { id: pub.id } });
 });
 
+it('follows the community setting for who can discuss', async () => {
+	const { community, guest, someMember, publicDiscussion, publicThread } = models;
+	const communityId = community.id;
+	await PublicPermissions.create({
+		communityId,
+		discussionCreationAccess: 'contributors-members',
+	});
+	const body = createThreadComment({ discussion: publicDiscussion, thread: publicThread });
+	await (await login(guest)).post('/api/threadComment').send(body).expect(403);
+	await (await login(someMember)).post('/api/threadComment').send(body).expect(201);
+	await PublicPermissions.destroy({ where: { communityId } });
+});
+
+it('records signed-in users as the author whatever name they send', async () => {
+	const { guest, publicDiscussion, publicThread } = models;
+	const agent = await login(guest);
+	const { body } = await agent
+		.post('/api/threadComment')
+		.send({
+			...createThreadComment({ discussion: publicDiscussion, thread: publicThread }),
+			commenterName: 'Someone else',
+		})
+		.expect(201);
+	expect(body.author.id).toEqual(guest.id);
+	expect(body.commenter).toEqual(null);
+});
+
 it('allows members to add to threads with visibility=members', async () => {
 	const { someMember, membersDiscussion, membersThread } = models;
 	const agent = await login(someMember);
@@ -294,4 +321,30 @@ it('refuses an edit whose content is not a document', async () => {
 		.send({ ...request, content: { type: 'nope' } })
 		.expect(400);
 	await agent.put('/api/threadComment').send(request).expect(200);
+});
+
+it('lets logged-out visitors reply with the comment link only', async () => {
+	const { pub, publicDiscussion, publicThread } = models;
+	const agent = await login();
+	const body = createThreadComment({ discussion: publicDiscussion, thread: publicThread });
+	await agent
+		.post('/api/threadComment/fromForm')
+		.send({ ...body, commentAccessHash: 'something else' })
+		.expect(403);
+	const { commentHash } = (await Pub.findByPk(pub.id, { attributes: ['commentHash'] }))!;
+	await agent
+		.post('/api/threadComment/fromForm')
+		.send({ ...body, commentAccessHash: commentHash })
+		.expect(201);
+});
+
+it('has logged-out visitors reply through the form', async () => {
+	const { pub, publicDiscussion, publicThread } = models;
+	const { commentHash } = (await Pub.findByPk(pub.id, { attributes: ['commentHash'] }))!;
+	const agent = await login();
+	const body = createThreadComment({ discussion: publicDiscussion, thread: publicThread });
+	await agent
+		.post('/api/threadComment')
+		.send({ ...body, commentAccessHash: commentHash })
+		.expect(403);
 });

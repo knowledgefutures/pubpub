@@ -1,6 +1,6 @@
 import uuid from 'uuid';
 
-import { Discussion, SpamTag, Thread, ThreadComment, User } from 'server/models';
+import { Discussion, Pub, SpamTag, Thread, ThreadComment, User } from 'server/models';
 import { expectCreatedActivityItem, login, modelize, setup, teardown } from 'stubstub';
 
 const alreadyAppliedManagedLabel = {
@@ -41,6 +41,9 @@ const models = modelize`
 		}
 		Pub releasePub {
 			labels: ${pubLabels}
+			Release {
+				historyKey: 1
+			}
 			Member {
 				permissions: "admin"
 				User releasePubAdmin {}
@@ -176,6 +179,13 @@ it.each([
 		.send(makeDiscussion({ pub: releasePub, text: 'Hi', visibilityAccess: 'public', content }))
 		.expect(400);
 	expect(await Discussion.count({ where: { pubId: releasePub.id } })).toEqual(count);
+});
+
+it('forbids guests from making discussions on Pubs they cannot see', async () => {
+	const { communityViewer, draftPub, guest } = models;
+	const discussion = makeDiscussion({ pub: draftPub, text: 'Hi', visibilityAccess: 'public' });
+	await (await login(guest)).post('/api/discussions').send(discussion).expect(403);
+	await (await login(communityViewer)).post('/api/discussions').send(discussion).expect(201);
 });
 
 it('creates a database entry (and an ActivityItem)', async () => {
@@ -325,6 +335,30 @@ it('does not let random members update discussions', async () => {
 			}),
 		)
 		.expect(403);
+});
+
+it('does not return a discussion or drop its labels for people who cannot update it', async () => {
+	const { communityViewer, releasePub, existingDiscussion } = models;
+	const labels = [alreadyAppliedManagedLabel.id];
+	await Discussion.update(
+		{ labels: [...labels, publicLabel.id] },
+		{ where: { id: existingDiscussion.id } },
+	);
+	const ids = { pub: releasePub, discussionId: existingDiscussion.id };
+	const agents = [await login(), await login(communityViewer)];
+	for (const agent of agents) {
+		for (const update of [{}, { labels }]) {
+			// biome-ignore lint/performance/noAwaitInLoops: one request at a time
+			const { text } = await agent
+				.put('/api/discussions')
+				.send(makeDiscussionUpdate({ ...ids, ...update }))
+				.expect(403);
+			expect(text).not.toContain(existingDiscussion.title);
+		}
+	}
+	const { labels: labelsAfter } = (await Discussion.findByPk(existingDiscussion.id))!;
+	expect(labelsAfter).toEqual([...labels, publicLabel.id]);
+	await Discussion.update({ labels }, { where: { id: existingDiscussion.id } });
 });
 
 it('lets users change the titles of their discussions', async () => {
@@ -526,4 +560,39 @@ it('bans new accounts that post discussion starter comments with links', async (
 		source: 'discussion',
 		value: 'https://spam.example',
 	});
+});
+
+it('lets logged-out visitors make discussions with the comment link only', async () => {
+	const { releasePub } = models;
+	await Pub.update({ commentHash: 'commentlink' }, { where: { id: releasePub.id } });
+	const agent = await login();
+	const discussion = makeDiscussion({
+		pub: releasePub,
+		text: 'Hello world!',
+		visibilityAccess: 'public',
+	});
+	await agent
+		.post('/api/discussions/fromForm')
+		.send({ ...discussion, commentAccessHash: 'something else' })
+		.expect(403);
+	const { body } = await agent
+		.post('/api/discussions/fromForm')
+		.send({ ...discussion, commentAccessHash: 'commentlink', commenterName: 'Visitor' })
+		.expect(201);
+	expect(body.commenter.name).toEqual('Visitor');
+});
+
+it('has logged-out visitors make discussions through the form', async () => {
+	const { releasePub } = models;
+	await Pub.update({ commentHash: 'commentlink' }, { where: { id: releasePub.id } });
+	const agent = await login();
+	const discussion = makeDiscussion({
+		pub: releasePub,
+		text: 'Hello world!',
+		visibilityAccess: 'public',
+	});
+	await agent
+		.post('/api/discussions')
+		.send({ ...discussion, commentAccessHash: 'commentlink' })
+		.expect(403);
 });

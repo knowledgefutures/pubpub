@@ -36,7 +36,8 @@ export const createThreadComment = async (options: CreateThreadCommentOptions) =
 	const { text, content, userId, commenterName, threadId } = options;
 	assertDocRenders(content);
 
-	const newCommenter = commenterName && (await createCommenter({ name: commenterName }));
+	const newCommenter =
+		!userId && commenterName && (await createCommenter({ name: commenterName }));
 	const userIdOrCommenterId = newCommenter ? { commenterId: newCommenter.id } : { userId };
 
 	const threadComment = await ThreadComment.create({
